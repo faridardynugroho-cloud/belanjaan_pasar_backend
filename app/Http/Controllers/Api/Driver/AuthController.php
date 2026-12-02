@@ -95,7 +95,7 @@ class AuthController extends Controller
 
                 $token = $user->createToken($request->input('device_name', 'driver-app'))->plainTextToken;
 
-                $profile->load(['user', 'document', 'vehicle', 'documentChecks']);
+                $profile->load('user');
 
                 return [
                     'token' => $token,
@@ -136,7 +136,7 @@ class AuthController extends Controller
 
         $token = $user->createToken($request->input('device_name', 'driver-app'))->plainTextToken;
 
-        $profile = $user->driverProfile?->load(['user', 'document', 'vehicle', 'documentChecks']);
+        $profile = $user->driverProfile?->load('user');
 
         return response()->json([
             'message' => 'Login successful',

@@ -56,13 +56,31 @@ it('mendaftarkan driver lengkap ke users, driver_profiles, driver_documents, dri
                 'driver_profile_id',
                 'approval_status',
                 'user',
-                'document',
-                'vehicle',
-                'document_checks',
             ],
         ])
+        ->assertJsonMissingPath('driver.document')
+        ->assertJsonMissingPath('driver.vehicle')
+        ->assertJsonMissingPath('driver.document_checks')
         ->assertJsonPath('driver.approval_status', ApprovalStatus::Pending->value)
         ->assertJsonPath('driver.user.role', UserRole::Driver->value);
+
+    $this->postJson('/api/driver/login', [
+        'email' => 'budi.driver@example.test',
+        'password' => 'password123',
+    ])
+        ->assertOk()
+        ->assertJsonStructure([
+            'message',
+            'token',
+            'driver' => [
+                'driver_profile_id',
+                'approval_status',
+                'user',
+            ],
+        ])
+        ->assertJsonMissingPath('driver.document')
+        ->assertJsonMissingPath('driver.vehicle')
+        ->assertJsonMissingPath('driver.document_checks');
 
     $user = User::where('email', 'budi.driver@example.test')->firstOrFail();
     $profile = $user->driverProfile;

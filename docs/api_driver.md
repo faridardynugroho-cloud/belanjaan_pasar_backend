@@ -124,39 +124,12 @@ Mendaftarkan akun driver baru. Data dikirim sebagai **`multipart/form-data`**.
       "gender": "male",
       "birth_date": "1994-03-10",
       "role": "driver"
-    },
-    "document": {
-      "driver_document_id": 1,
-      "nik": "3174010101940001",
-      "ktp_photo_url": "/storage/driver-documents/ktp/xxxx.png",
-      "selfie_photo_url": "/storage/driver-documents/selfie/xxxx.png",
-      "sim_number": "940312345678",
-      "sim_photo_url": "/storage/driver-documents/sim/xxxx.png",
-      "sim_expired_at": "2028-11-25"
-    },
-    "vehicle": {
-      "driver_vehicle_id": 1,
-      "vehicle_type": "Motor",
-      "vehicle_brand": "Yamaha",
-      "vehicle_model": "NMAX",
-      "vehicle_plate": "B 9001 XYZ",
-      "vehicle_color": "Putih",
-      "production_year": 2023,
-      "vehicle_photo_url": "/storage/driver-vehicles/vehicle/xxxx.png",
-      "stnk_photo_url": "/storage/driver-vehicles/stnk/xxxx.png"
-    },
-    "document_checks": [
-      {"item": "ktp",     "status": "pending", "note": null, "checked_at": null},
-      {"item": "selfie",  "status": "pending", "note": null, "checked_at": null},
-      {"item": "sim",     "status": "pending", "note": null, "checked_at": null},
-      {"item": "vehicle", "status": "pending", "note": null, "checked_at": null},
-      {"item": "stnk",    "status": "pending", "note": null, "checked_at": null}
-    ]
+    }
   }
 }
 ```
 
-> ⚠️ **Simpan `token`** untuk request selanjutnya. Setelah daftar, `approval_status = pending` — driver belum bisa mengakses endpoint operasional sampai admin menyetujui.
+> ⚠️ **Simpan `token`** untuk request selanjutnya. Setelah daftar, `approval_status = pending` — driver belum bisa mengakses endpoint operasional sampai admin menyetujui. Field `document`, `vehicle`, dan `document_checks` tidak disertakan pada response `register` maupun `login` (gunakan `GET /api/driver/me` jika membutuhkan detail dokumen/kendaraan).
 
 ---
 
@@ -180,7 +153,26 @@ Login driver yang sudah terdaftar.
 {
   "message": "Login successful",
   "token": "2|AbCdEfGhIjKlMnOpQrStUvWxYz...",
-  "driver": { ... }
+  "driver": {
+    "driver_profile_id": 1,
+    "user_id": 1,
+    "domicile_address": "Jl. Pasar Minggu No. 5",
+    "is_available": false,
+    "approval_status": "pending",
+    "rejection_reason": null,
+    "reviewed_at": null,
+    "rating_avg": 0,
+    "rating_count": 0,
+    "user": {
+      "user_id": 1,
+      "name": "Andi Driver",
+      "email": "andi@example.com",
+      "phone": "081399990001",
+      "gender": "male",
+      "birth_date": "1994-03-10",
+      "role": "driver"
+    }
+  }
 }
 ```
 
