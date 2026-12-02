@@ -24,7 +24,8 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('admin')
+            ->domain(env('ADMIN_DOMAIN'))
+            ->path(env('ADMIN_PATH', 'admin'))
             ->login()
             ->brandName('BELANJAAN PASAR')
             ->colors([
