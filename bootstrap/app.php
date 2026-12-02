@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'driver.approved' => EnsureApprovedDriver::class,
             'admin' => EnsureAdmin::class,
         ]);
+
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
