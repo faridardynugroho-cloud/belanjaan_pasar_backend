@@ -37,6 +37,7 @@ COPY --chmod=0755 docker/entrypoint.sh /entrypoint.sh
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && chown -R www-data:www-data storage bootstrap/cache
 
+RUN php artisan filament:assets
 USER www-data
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["php-fpm"]
