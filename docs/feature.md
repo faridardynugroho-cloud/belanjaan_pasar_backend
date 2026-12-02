@@ -210,7 +210,7 @@ Data yang dikumpulkan dan tabel tujuannya:
 | Verifikasi admin | setujui/tolak | `driver_profiles.approval_status`, `rejection_reason`, `reviewed_at`, `reviewed_by` |
 
 - Foto disimpan di storage project Laravel (sementara). Simpan **path** di kolom string; jangan simpan di luar `storage`. Siapkan lewat `Storage` facade agar mudah dipindah ke S3 nanti.
-- `approval_status` **[ASUMSI]**: `pending`, `approved`, `rejected`. Saat daftar = `pending`. Driver tidak bisa menerima order sebelum `approved`.
+- `approval_status`: `pending`, `revision`, `approved`, `rejected`. Saat daftar = `pending`. Driver tidak bisa menerima order sebelum `approved`. Jika admin meminta perbaikan (`revision`), driver dapat memperbarui dokumen/data melalui endpoint update dokumen dan statusnya kembali ke `pending`.
 - Saat admin menolak, `rejection_reason` wajib diisi.
 - Pendaftaran harus transaksional: gagal di satu tabel = tidak ada data tersisa.
 - Validasi: NIK 16 digit, email & phone unik, SIM tipe **C**, masa berlaku SIM belum kedaluwarsa, plat nomor unik, format gambar (jpg/png) dan batas ukuran.
@@ -231,6 +231,7 @@ Prefix `/api/driver`, auth Sanctum, response JSON konsisten (`Resource`).
 |---|---|---|
 | POST | `/register` | Pendaftaran driver (multipart) |
 | GET | `/me` | Profil, status approval |
+| POST | `/documents` | Update dokumen/data saat status `revision` & ajukan ulang verifikasi (multipart) |
 | PATCH | `/availability` | Set `is_available` |
 | PUT | `/location` | Upsert koordinat terbaru |
 | GET | `/deliveries/current` | Delivery aktif + daftar order |
@@ -277,7 +278,8 @@ Kode error yang konsisten untuk pelanggaran aturan: kapasitas penuh, berat meleb
 - [x] Endpoint admin: daftar pendaftar, detail dokumen
 - [x] Endpoint admin: approve (`approved`, `reviewed_at`, `reviewed_by`)
 - [x] Endpoint admin: reject (wajib `rejection_reason`)
-- [x] Test: validasi gagal tidak meninggalkan data parsial; driver `pending`/`rejected` ditolak aksesnya
+- [x] Endpoint driver: `POST /documents` untuk update dokumen saat status `revision` dan ajukan ulang ke `pending`
+- [x] Test: validasi gagal tidak meninggalkan data parsial; driver `pending`/`rejected` ditolak aksesnya; revisi dokumen hanya untuk status `revision`
 
 ### Fase 2 — Lokasi realtime (R-08)
 - [x] `PUT /location` upsert satu baris per driver + `recorded_at`

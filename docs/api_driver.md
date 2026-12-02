@@ -27,8 +27,8 @@
 
 ```
 [Daftar] → [Admin Approve] → [Online / Kirim Lokasi] → [Dapat Order (Dispatch Otomatis)]
-                                                                      ↓
-                                                        [Terima / Tolak Order]
+   │              ▲                                                   ↓
+   └→ [Revisi] → [Update Dokumen]                       [Terima / Tolak Order]
                                                                       ↓ (terima)
                                                         [Mulai Pengantaran]
                                                                       ↓
@@ -216,7 +216,7 @@ Mencabut token aktif driver.
 
 **Header**: `Authorization: Bearer {token}`
 
-Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending` atau `rejected`** sekalipun (tidak memerlukan approved).
+Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending`, `revision`, atau `rejected`** sekalipun (tidak memerlukan approved).
 
 **Response `200 OK`:**
 
@@ -256,6 +256,85 @@ Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending` 
 **Nilai `document_checks[].item`:** `ktp` · `selfie` · `sim` · `vehicle` · `stnk`
 
 **Nilai `document_checks[].status`:** `pending` · `valid` · `invalid`
+
+---
+
+### `POST /api/driver/documents`
+
+**Header**: `Authorization: Bearer {token}`
+
+Memperbarui dokumen atau data pendaftaran driver yang berstatus **`revision`**, lalu mengajukannya ulang ke status **`pending`** untuk diperiksa kembali oleh admin. Data dikirim sebagai **`multipart/form-data`**.
+
+**Aturan:**
+- Hanya dapat diakses oleh driver dengan `approval_status = revision`.
+- Semua field bersifat opsional (`sometimes`), namun **minimal satu field/file** harus dikirim.
+- Setiap item pada `document_checks` yang berstatus `invalid` **wajib** diperbarui (unggah foto baru atau perbarui data terkait item tersebut: `ktp`, `selfie`, `sim`, `vehicle`, `stnk`).
+- Foto lama yang diganti akan otomatis dihapus dari storage.
+- Setelah berhasil:
+  - `approval_status` berubah dari `revision` kembali menjadi `pending`.
+  - Item `document_checks` yang sebelumnya `invalid` direset ke `pending` (`note` dan `checked_at` menjadi `null`).
+  - Item `document_checks` yang sudah `valid` tetap `valid`.
+
+**Request Body (semua opsional, kirim yang perlu diperbaiki):**
+
+| Field | Tipe | Validasi |
+|---|---|---|
+| `domicile_address` | string | Maks 1000 karakter |
+| `nik` | string | Tepat **16 digit**, unik (mengabaikan data milik driver ini sendiri) |
+| `ktp_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `selfie_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `sim_type` | string | Harus `C` |
+| `sim_number` | string | Maks 20 karakter |
+| `sim_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `sim_expired_at` | date | Format `YYYY-MM-DD`, harus **setelah** hari ini |
+| `vehicle_type` | string | Maks 50 karakter |
+| `vehicle_brand` | string | Maks 50 karakter |
+| `vehicle_model` | string | Maks 50 karakter |
+| `vehicle_plate` | string | Maks 20 karakter, unik (mengabaikan milik sendiri), otomatis diubah ke **uppercase** |
+| `vehicle_color` | string | Maks 30 karakter |
+| `production_year` | integer | Min 1990, maks tahun depan |
+| `vehicle_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `stnk_photo` | file | jpg/jpeg/png, maks **2 MB** |
+
+**Response `200 OK`:**
+
+```json
+{
+  "message": "Driver documents updated and resubmitted for verification",
+  "driver": {
+    "driver_profile_id": 1,
+    "approval_status": "pending",
+    "rejection_reason": null,
+    "document": { ... },
+    "vehicle": { ... },
+    "document_checks": [
+      {"item": "ktp",     "status": "valid",   "note": null, "checked_at": "2026-11-25T..."},
+      {"item": "selfie",  "status": "pending", "note": null, "checked_at": null},
+      {"item": "sim",     "status": "pending", "note": null, "checked_at": null},
+      {"item": "vehicle", "status": "pending", "note": null, "checked_at": null},
+      {"item": "stnk",    "status": "pending", "note": null, "checked_at": null}
+    ]
+  }
+}
+```
+
+**Error `422`** jika status driver bukan `revision`:
+```json
+{
+  "error_code": "INVALID_STATUS",
+  "message": "Hanya pendaftaran dengan status revision yang dapat memperbarui dokumen."
+}
+```
+
+**Error `422`** jika dokumen `invalid` belum diperbarui atau payload kosong:
+```json
+{
+  "message": "The given data was invalid.",
+  "errors": {
+    "sim_photo": ["Dokumen SIM ditandai tidak valid dan wajib diperbarui."]
+  }
+}
+```
 
 ---
 

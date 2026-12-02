@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
+use App\Http\Controllers\Api\Driver\DocumentController;
 use App\Http\Controllers\Api\Driver\LocationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,7 @@ Route::prefix('driver')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [DriverAuthController::class, 'me']);
+        Route::post('/documents', [DocumentController::class, 'update']);
         Route::post('/logout', [DriverAuthController::class, 'logout']);
 
         Route::middleware('driver.approved')->group(function () {
