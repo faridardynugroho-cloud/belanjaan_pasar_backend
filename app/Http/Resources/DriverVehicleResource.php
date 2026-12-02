@@ -17,7 +17,8 @@ class DriverVehicleResource extends JsonResource
     public function toArray(Request $request): array
     {
         /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
+        $expiresAt = now()->addMinutes(15);
 
         return [
             'driver_vehicle_id' => $this->driver_vehicle_id,
@@ -27,8 +28,8 @@ class DriverVehicleResource extends JsonResource
             'vehicle_plate' => $this->vehicle_plate,
             'vehicle_color' => $this->vehicle_color,
             'production_year' => $this->production_year,
-            'vehicle_photo_url' => $this->vehicle_photo ? $disk->url($this->vehicle_photo) : null,
-            'stnk_photo_url' => $this->stnk_photo ? $disk->url($this->stnk_photo) : null,
+            'vehicle_photo_url' => $this->vehicle_photo ? $disk->temporaryUrl($this->vehicle_photo, $expiresAt) : null,
+            'stnk_photo_url' => $this->stnk_photo ? $disk->temporaryUrl($this->stnk_photo, $expiresAt) : null,
         ];
     }
 }

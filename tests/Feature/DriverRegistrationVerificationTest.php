@@ -44,7 +44,7 @@ function validRegistrationPayload(array $overrides = []): array
 }
 
 it('mendaftarkan driver lengkap ke users, driver_profiles, driver_documents, driver_vehicles secara transaksional', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $response = $this->postJson('/api/driver/register', validRegistrationPayload());
 
@@ -73,15 +73,15 @@ it('mendaftarkan driver lengkap ke users, driver_profiles, driver_documents, dri
         ->and($profile->vehicle->vehicle_plate)->toBe('B 1234 XYZ')
         ->and(DriverDocumentCheck::where('driver_profile_id', $profile->driver_profile_id)->count())->toBe(5);
 
-    Storage::disk('public')->assertExists($profile->document->ktp_photo);
-    Storage::disk('public')->assertExists($profile->document->selfie_photo);
-    Storage::disk('public')->assertExists($profile->document->sim_photo);
-    Storage::disk('public')->assertExists($profile->vehicle->vehicle_photo);
-    Storage::disk('public')->assertExists($profile->vehicle->stnk_photo);
+    Storage::disk('local')->assertExists($profile->document->ktp_photo);
+    Storage::disk('local')->assertExists($profile->document->selfie_photo);
+    Storage::disk('local')->assertExists($profile->document->sim_photo);
+    Storage::disk('local')->assertExists($profile->vehicle->vehicle_photo);
+    Storage::disk('local')->assertExists($profile->vehicle->stnk_photo);
 });
 
 it('gagal validasi pendaftaran tidak meninggalkan data parsial di database atau storage', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $response = $this->postJson('/api/driver/register', validRegistrationPayload([
         'nik' => '123', // invalid: bukan 16 digit
@@ -94,11 +94,11 @@ it('gagal validasi pendaftaran tidak meninggalkan data parsial di database atau 
 
     expect(User::where('email', 'budi.driver@example.test')->exists())->toBeFalse()
         ->and(DriverProfile::count())->toBe(0)
-        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+        ->and(Storage::disk('local')->allFiles())->toBeEmpty();
 });
 
 it('admin dapat melihat daftar, detail, menyetujui, dan menolak pendaftar driver', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $this->postJson('/api/driver/register', validRegistrationPayload())->assertCreated();
     $this->postJson('/api/driver/register', validRegistrationPayload([

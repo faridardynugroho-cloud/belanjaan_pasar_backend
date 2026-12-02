@@ -42,7 +42,7 @@ class DocumentController extends Controller
         /** @var UpdateDocumentsRequest $validatedRequest */
         $validatedRequest = app(UpdateDocumentsRequest::class);
 
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
         $newPaths = [];
         $oldPaths = [];
 
@@ -67,7 +67,7 @@ class DocumentController extends Controller
                     continue;
                 }
 
-                $path = $validatedRequest->file($field)->store($directory, 'public');
+                $path = $validatedRequest->file($field)->store($directory, 'local');
                 $newPaths[] = $path;
 
                 if ($target === 'document') {

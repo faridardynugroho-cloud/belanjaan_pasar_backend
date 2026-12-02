@@ -25,23 +25,23 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request): JsonResponse
     {
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
         $storedPaths = [];
 
         try {
-            $ktpPath = $request->file('ktp_photo')->store('driver-documents/ktp', 'public');
+            $ktpPath = $request->file('ktp_photo')->store('driver-documents/ktp', 'local');
             $storedPaths[] = $ktpPath;
 
-            $selfiePath = $request->file('selfie_photo')->store('driver-documents/selfie', 'public');
+            $selfiePath = $request->file('selfie_photo')->store('driver-documents/selfie', 'local');
             $storedPaths[] = $selfiePath;
 
-            $simPath = $request->file('sim_photo')->store('driver-documents/sim', 'public');
+            $simPath = $request->file('sim_photo')->store('driver-documents/sim', 'local');
             $storedPaths[] = $simPath;
 
-            $vehiclePath = $request->file('vehicle_photo')->store('driver-vehicles/vehicle', 'public');
+            $vehiclePath = $request->file('vehicle_photo')->store('driver-vehicles/vehicle', 'local');
             $storedPaths[] = $vehiclePath;
 
-            $stnkPath = $request->file('stnk_photo')->store('driver-vehicles/stnk', 'public');
+            $stnkPath = $request->file('stnk_photo')->store('driver-vehicles/stnk', 'local');
             $storedPaths[] = $stnkPath;
 
             $result = DB::transaction(function () use (

@@ -51,7 +51,7 @@ function registerDriverForRevision(array $overrides = []): array
 }
 
 it('driver berstatus revision dapat memperbarui dokumen yang tidak valid dan mengajukan ulang verifikasi', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     [$driverUser, $profile] = registerDriverForRevision();
     $admin = User::factory()->create(['role' => UserRole::Admin->value]);
@@ -83,8 +83,8 @@ it('driver berstatus revision dapat memperbarui dokumen yang tidak valid dan men
     expect($profile->approval_status)->toBe(ApprovalStatus::Pending->value)
         ->and($profile->document->sim_photo)->not->toBe($oldSimPath);
 
-    Storage::disk('public')->assertMissing($oldSimPath);
-    Storage::disk('public')->assertExists($profile->document->sim_photo);
+    Storage::disk('local')->assertMissing($oldSimPath);
+    Storage::disk('local')->assertExists($profile->document->sim_photo);
 
     $refreshedKtp = $profile->documentChecks->firstWhere('item', DriverDocumentCheck::ITEM_KTP);
     $refreshedSim = $profile->documentChecks->firstWhere('item', DriverDocumentCheck::ITEM_SIM);
@@ -96,7 +96,7 @@ it('driver berstatus revision dapat memperbarui dokumen yang tidak valid dan men
 });
 
 it('driver berstatus revision dapat memperbarui data kendaraan dan mengirim nik/plat miliknya sendiri tanpa konflik unik', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     [$driverUser, $profile] = registerDriverForRevision();
     registerDriverForRevision([
@@ -136,12 +136,12 @@ it('driver berstatus revision dapat memperbarui data kendaraan dan mengirim nik/
         ->assertJsonPath('driver.vehicle.vehicle_plate', 'B 7777 DEF');
 
     $profile->refresh()->load('vehicle');
-    Storage::disk('public')->assertMissing($oldStnkPath);
-    Storage::disk('public')->assertExists($profile->vehicle->stnk_photo);
+    Storage::disk('local')->assertMissing($oldStnkPath);
+    Storage::disk('local')->assertExists($profile->vehicle->stnk_photo);
 });
 
 it('gagal validasi jika dokumen yang ditandai tidak valid belum diperbarui atau payload kosong', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     [$driverUser, $profile] = registerDriverForRevision();
     $admin = User::factory()->create(['role' => UserRole::Admin->value]);
@@ -168,7 +168,7 @@ it('gagal validasi jika dokumen yang ditandai tidak valid belum diperbarui atau 
 });
 
 it('driver selain status revision dan user non-driver ditolak memperbarui dokumen', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $this->postJson('/api/driver/documents', [])
         ->assertUnauthorized();
