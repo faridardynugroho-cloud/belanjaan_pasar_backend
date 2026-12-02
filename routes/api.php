@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\DriverVerificationController;
+use App\Http\Controllers\Api\Catalog\CategoryController;
+use App\Http\Controllers\Api\Catalog\ProductController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
@@ -13,6 +15,16 @@ use Illuminate\Support\Facades\Route;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+Route::prefix('catalog')->name('catalog.')->group(function () {
+    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
+});
+
+
+
+// ============================ Driver routes ============================
 
 Route::prefix('driver')->group(function () {
     Route::post('/register', [DriverAuthController::class, 'register']);
