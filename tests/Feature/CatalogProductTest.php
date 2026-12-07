@@ -198,3 +198,27 @@ it('hanya menampilkan kategori aktif', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Sayur');
 });
+
+it('kategori per lokasi hanya yang punya produk tersedia di pasar terdekat', function () {
+    $dekat = catalogBuatPasar(-6.21, 106.81);
+    $jauh = catalogBuatPasar(-6.60, 107.20);
+
+    $bumbu = Category::create(['name' => 'Bumbu', 'is_active' => true]);
+    $sayur = Category::create(['name' => 'Sayur', 'is_active' => true]);
+
+    catalogBuatProduk($dekat, [], [], $bumbu);
+    catalogBuatProduk($dekat, [], [], $bumbu);
+    catalogBuatProduk($dekat, [], ['stock' => 0], $sayur); // stok habis
+    catalogBuatProduk($jauh, [], [], $sayur);              // pasar lain
+
+    $this->getJson('/api/catalog/categories?'.http_build_query(['latitude' => -6.21, 'longitude' => 106.81]))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.name', 'Bumbu')
+        ->assertJsonPath('data.0.products_count', 2)
+        ->assertJsonPath('market.market_id', $dekat->market_id);
+});
+
+it('kategori per lokasi menolak koordinat yang tidak lengkap', function () {
+    $this->getJson('/api/catalog/categories?latitude=-6.21')->assertUnprocessable();
+});

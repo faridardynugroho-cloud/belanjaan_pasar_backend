@@ -21,8 +21,6 @@ Route::prefix('catalog')->name('catalog.')->group(function () {
     Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
 });
 
-
-
 // ============================ Driver routes ============================
 
 Route::prefix('driver')->group(function () {
