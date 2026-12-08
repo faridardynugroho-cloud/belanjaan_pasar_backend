@@ -14,11 +14,12 @@ class CategoryIndexRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
-    public function rules(): array
+       public function rules(): array
     {
         return [
-            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
-            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'required_with:longitude,market_id', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude,market_id', 'numeric', 'between:-180,180'],
+            'market_id' => ['nullable', 'integer'],
         ];
     }
 }

@@ -4,10 +4,12 @@ use App\Http\Controllers\Api\Admin\DriverVerificationController;
 use App\Http\Controllers\Api\Catalog\CategoryController;
 use App\Http\Controllers\Api\Catalog\ProductController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
+use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
 use App\Http\Controllers\Api\Driver\LocationController;
+use App\Http\Controllers\Api\Location\LocationCheckController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +21,24 @@ Route::prefix('catalog')->name('catalog.')->group(function () {
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
+});
+
+Route::post('/location/check', LocationCheckController::class)
+    ->middleware('throttle:30,1')
+    ->name('location.check');
+
+// ============================ Customer routes ==========================
+
+Route::prefix('customer')->group(function () {
+    Route::post('/register', [CustomerAuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
+    Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware('throttle:10,1');
+    Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::middleware(['auth:sanctum', 'customer'])->group(function () {
+        Route::get('/me', [CustomerAuthController::class, 'me']);
+        Route::post('/logout', [CustomerAuthController::class, 'logout']);
+    });
 });
 
 // ============================ Driver routes ============================
