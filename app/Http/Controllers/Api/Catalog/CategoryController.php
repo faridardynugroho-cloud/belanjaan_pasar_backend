@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Api\Catalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Catalog\CategoryIndexRequest;
 use App\Models\Category;
-use App\Models\Market;
+use App\Services\CatalogMarketResolver;
 use Illuminate\Http\JsonResponse;
 
 class CategoryController extends Controller
 {
-       public function index(CategoryIndexRequest $request): JsonResponse
+    public function index(CategoryIndexRequest $request, CatalogMarketResolver $resolver): JsonResponse
     {
         $data = $request->validated();
 
@@ -24,18 +24,15 @@ class CategoryController extends Controller
             return response()->json(['data' => $categories]);
         }
 
-        $market = Market::query()
-            ->active()
-            ->nearestTo((float) $data['latitude'], (float) $data['longitude'])
-            ->first();
+        // Pasar ditentukan MarketLocator: otomatis kalau satu, customer memilih kalau lebih dari satu.
+        $picked = $resolver->resolve(
+            (float) $data['latitude'],
+            (float) $data['longitude'],
+            isset($data['market_id']) ? (int) $data['market_id'] : null,
+        );
+        $market = $picked['market'];
 
-        if (! $market) {
-            return response()->json([
-                'message' => 'Belum ada pasar aktif yang bisa melayani lokasi ini.',
-            ], 404);
-        }
-
-        // Produk yang benar-benar bisa dibeli di pasar terdekat (sama dengan syarat di katalog produk).
+        // Produk yang benar-benar bisa dibeli di pasar terpilih (sama dengan syarat di katalog produk).
         $tersedia = fn ($query) => $query->whereHas(
             'marketProducts',
             fn ($mp) => $mp->where('market_id', $market->market_id)->available(),
@@ -57,11 +54,7 @@ class CategoryController extends Controller
 
         return response()->json([
             'data' => $categories,
-            'market' => [
-                'market_id' => $market->market_id,
-                'name' => $market->name,
-                'distance_km' => round((float) $market->distance_km, 2),
-            ],
+            'market' => $resolver->summary($picked),
         ]);
     }
 }

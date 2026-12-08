@@ -3,6 +3,7 @@
 use App\Exceptions\DeliveryRuleException;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureApprovedDriver;
+use App\Http\Middleware\EnsureCustomer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'driver.approved' => EnsureApprovedDriver::class,
             'admin' => EnsureAdmin::class,
+            'customer' => EnsureCustomer::class,
         ]);
 
         $middleware->trustProxies(at: '*');

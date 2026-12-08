@@ -6,10 +6,15 @@ use App\Models\MarketProduct;
 use App\Models\Product;
 use App\Models\ProductDiscount;
 
+beforeEach(function () {
+    // Tanpa token Mapbox, MarketLocator jatuh ke garis lurus. Tes tidak memanggil jaringan.
+    config(['services.mapbox.token' => null]);
+});
+
 function catalogBuatPasar(float $lat, float $lng, array $override = []): Market
 {
     return Market::create(array_merge([
-        'name' => 'Pasar '.fake()->unique()->word(),
+        'name' => 'Pasar ' . fake()->unique()->word(),
         'address' => 'Jl. Pasar Test',
         'latitude' => $lat,
         'longitude' => $lng,
@@ -19,11 +24,11 @@ function catalogBuatPasar(float $lat, float $lng, array $override = []): Market
 
 function catalogBuatProduk(Market $market, array $produk = [], array $pasarProduk = [], ?Category $category = null): MarketProduct
 {
-    $category ??= Category::create(['name' => 'Kategori '.fake()->unique()->word(), 'is_active' => true]);
+    $category ??= Category::create(['name' => 'Kategori ' . fake()->unique()->word(), 'is_active' => true]);
 
     $product = Product::create(array_merge([
         'category_id' => $category->category_id,
-        'name' => 'Produk '.fake()->unique()->word(),
+        'name' => 'Produk ' . fake()->unique()->word(),
         'unit' => 'kg',
         'weight_grams' => 1000,
     ], $produk));
@@ -39,7 +44,7 @@ function catalogBuatProduk(Market $market, array $produk = [], array $pasarProdu
 
 function catalogQuery(array $extra = []): string
 {
-    return '/api/catalog/products?'.http_build_query(array_merge([
+    return '/api/catalog/products?' . http_build_query(array_merge([
         'latitude' => -6.21,
         'longitude' => 106.81,
     ], $extra));
@@ -118,7 +123,7 @@ it('menyembunyikan produk stok habis, tidak tersedia, kategori nonaktif', functi
 
 it('mengabaikan pasar nonaktif', function () {
     $mati = catalogBuatPasar(-6.20, 106.80, ['is_active' => false]);
-    $hidup = catalogBuatPasar(-6.50, 107.00);
+    $hidup = catalogBuatPasar(-6.22, 106.82);
 
     catalogBuatProduk($mati, ['name' => 'Di Pasar Mati']);
     catalogBuatProduk($hidup, ['name' => 'Di Pasar Hidup']);
@@ -211,7 +216,7 @@ it('kategori per lokasi hanya yang punya produk tersedia di pasar terdekat', fun
     catalogBuatProduk($dekat, [], ['stock' => 0], $sayur); // stok habis
     catalogBuatProduk($jauh, [], [], $sayur);              // pasar lain
 
-    $this->getJson('/api/catalog/categories?'.http_build_query(['latitude' => -6.21, 'longitude' => 106.81]))
+    $this->getJson('/api/catalog/categories?' . http_build_query(['latitude' => -6.21, 'longitude' => 106.81]))
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Bumbu')
