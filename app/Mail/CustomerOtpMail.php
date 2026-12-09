@@ -15,11 +15,16 @@ class CustomerOtpMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Kode verifikasi Belanjaan Pasar');
+        return new Envelope(
+            subject: "{$this->code} adalah kode verifikasi Belanjaan Pasar",
+        );
     }
 
     public function content(): Content
     {
-        return new Content(text: 'mail.customer-otp');
+        return new Content(
+            view: 'mail.customer-otp',
+            text: 'mail.customer-otp-text',
+        );
     }
 }
