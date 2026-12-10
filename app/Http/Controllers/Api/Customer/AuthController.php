@@ -9,6 +9,9 @@ use App\Http\Requests\Api\Customer\RegisterRequest;
 use App\Http\Requests\Api\Customer\ResendOtpRequest;
 use App\Http\Requests\Api\Customer\VerifyOtpRequest;
 use App\Http\Resources\Marketplace\CustomerResource;
+use App\Http\Requests\Api\Customer\GoogleLoginRequest;
+use App\Services\GoogleIdTokenVerifier;
+use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\CustomerOtpService;
 use Illuminate\Http\JsonResponse;
@@ -128,6 +131,52 @@ class AuthController extends Controller
             'message' => 'Login berhasil.',
             'token' => $user->createToken($request->input('device_name') ?: 'customer-app')->plainTextToken,
             'user' => CustomerResource::make($user),
+        ]);
+    }
+
+        /** Masuk/daftar lewat Google: akun dibuat bila belum ada, email otomatis terverifikasi. */
+    public function google(GoogleLoginRequest $request, GoogleIdTokenVerifier $google): JsonResponse
+    {
+        $profil = $google->verify($request->string('id_token')->toString());
+
+        if (! $profil) {
+            throw ValidationException::withMessages([
+                'id_token' => ['Akun Google tidak dapat diverifikasi. Coba lagi.'],
+            ]);
+        }
+
+        $user = User::query()->where('google_id', $profil['sub'])->first()
+            ?? User::query()->where('email', $profil['email'])->first();
+
+        if ($user && (! $user->isCustomer() || ($user->google_id && $user->google_id !== $profil['sub']))) {
+            throw ValidationException::withMessages([
+                'id_token' => ['Email ini tidak dapat dipakai masuk sebagai pelanggan.'],
+            ]);
+        }
+
+        if (! $user) {
+            $user = new User([
+                'name' => $profil['name'] !== '' ? $profil['name'] : Str::before($profil['email'], '@'),
+                'email' => $profil['email'],
+                'role' => UserRole::Customer->value,
+            ]);
+            // Kolom password wajib terisi; akun Google diberi kata sandi acak (bisa diganti lewat "lupa password").
+            $user->password = Str::random(40);
+        } elseif ($user->email_verified_at === null) {
+            // Akun daftar-manual yang belum verifikasi bisa saja dibuat orang lain dengan email ini,
+            // jadi kata sandi lamanya dibuang supaya tidak bisa dipakai masuk.
+            $user->password = Str::random(40);
+        }
+
+        $user->google_id ??= $profil['sub'];
+        $user->email_verified_at ??= now();
+        $user->save();
+
+        return response()->json([
+            'message' => 'Login berhasil.',
+            'token' => $user->createToken($request->input('device_name') ?: 'customer-app')->plainTextToken,
+            'user' => CustomerResource::make($user),
+            'is_new' => $user->wasRecentlyCreated,
         ]);
     }
 
