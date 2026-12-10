@@ -37,6 +37,8 @@ Route::prefix('customer')->group(function () {
     Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware('throttle:10,1');
     Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/google', [CustomerAuthController::class, 'google'])->middleware('throttle:10,1');
+    Route::post('/password/forgot', [CustomerAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/password/reset', [CustomerAuthController::class, 'resetPassword'])->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'customer'])->group(function () {
 

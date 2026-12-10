@@ -10,6 +10,9 @@ use App\Http\Requests\Api\Customer\ResendOtpRequest;
 use App\Http\Requests\Api\Customer\VerifyOtpRequest;
 use App\Http\Resources\Marketplace\CustomerResource;
 use App\Http\Requests\Api\Customer\GoogleLoginRequest;
+use App\Http\Requests\Api\Customer\ForgotPasswordRequest;
+use App\Http\Requests\Api\Customer\ResetPasswordRequest;
+use App\Services\PasswordResetOtpService;
 use App\Services\GoogleIdTokenVerifier;
 use Illuminate\Support\Str;
 use App\Models\User;
@@ -21,7 +24,10 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function __construct(private readonly CustomerOtpService $otp) {}
+    public function __construct(
+        private readonly CustomerOtpService $otp,
+        private readonly PasswordResetOtpService $resetOtp,
+    ) {}
 
     /** Daftar: akun dibuat belum terverifikasi, lalu kode OTP dikirim ke email. */
     public function register(RegisterRequest $request): JsonResponse
@@ -102,6 +108,54 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Lupa password: kirim kode ke email. Respons sama untuk email apa pun supaya akun tidak bisa ditebak. */
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    {
+        $email = $request->string('email')->toString();
+
+        $ada = User::query()
+            ->where('email', $email)
+            ->where('role', UserRole::Customer->value)
+            ->whereNotNull('email_verified_at')
+            ->exists();
+
+        if ($ada) {
+            $this->resetOtp->send($email);
+        }
+
+        return response()->json([
+            'message' => 'Jika email terdaftar, kode pemulihan dikirim.',
+            'expires_in' => CustomerOtpService::TTL_MINUTES * 60,
+            'resend_in' => CustomerOtpService::RESEND_SECONDS,
+        ]);
+    }
+
+    /** Reset password: kode benar -> kata sandi diganti dan semua sesi lama dicabut. */
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    {
+        $email = $request->string('email')->toString();
+
+        $user = User::query()
+            ->where('email', $email)
+            ->where('role', UserRole::Customer->value)
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        if (! $user || ! $this->resetOtp->verify($email, $request->string('code')->toString())) {
+            throw ValidationException::withMessages([
+                'code' => ['Kode salah atau sudah kedaluwarsa.'],
+            ]);
+        }
+
+        $user->password = $request->string('password')->toString();
+        $user->save();
+
+        // Semua HP yang masih login dengan kata sandi lama dikeluarkan
+        $user->tokens()->delete();
+
+        return response()->json(['message' => 'Kata sandi berhasil diubah. Silakan masuk.']);
+    }
+
     public function login(LoginRequest $request): JsonResponse
     {
         $identifier = trim($request->string('identifier')->toString());
@@ -134,7 +188,7 @@ class AuthController extends Controller
         ]);
     }
 
-        /** Masuk/daftar lewat Google: akun dibuat bila belum ada, email otomatis terverifikasi. */
+    /** Masuk/daftar lewat Google: akun dibuat bila belum ada, email otomatis terverifikasi. */
     public function google(GoogleLoginRequest $request, GoogleIdTokenVerifier $google): JsonResponse
     {
         $profil = $google->verify($request->string('id_token')->toString());
