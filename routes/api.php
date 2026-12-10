@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Catalog\CategoryController;
 use App\Http\Controllers\Api\Catalog\ProductController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
+use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
@@ -17,32 +18,42 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
+// ============================ Location Check ============================
+Route::post('/location/check', LocationCheckController::class)
+->middleware('throttle:30,1')
+->name('location.check');
+
 Route::prefix('catalog')->name('catalog.')->group(function () {
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
 });
-
-Route::post('/location/check', LocationCheckController::class)
-    ->middleware('throttle:30,1')
-    ->name('location.check');
-
 // ============================ Customer routes ==========================
-
 Route::prefix('customer')->group(function () {
+
+    // ======================== Registration & Authentication =========================
     Route::post('/register', [CustomerAuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
     Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware('throttle:10,1');
     Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'customer'])->group(function () {
+
+        // ======================== Login & Logout =========================
         Route::get('/me', [CustomerAuthController::class, 'me']);
         Route::post('/logout', [CustomerAuthController::class, 'logout']);
+
+        // ======================== Addresses =========================
+        Route::get('/addresses', [CustomerAddressController::class, 'index']);
+        Route::post('/addresses', [CustomerAddressController::class, 'store']);
+        Route::get('/addresses/{address}', [CustomerAddressController::class, 'show'])->whereNumber('address');
+        Route::put('/addresses/{address}', [CustomerAddressController::class, 'update'])->whereNumber('address');
+        Route::delete('/addresses/{address}', [CustomerAddressController::class, 'destroy'])->whereNumber('address');
+        Route::patch('/addresses/{address}/default', [CustomerAddressController::class, 'setDefault'])->whereNumber('address');
     });
 });
 
 // ============================ Driver routes ============================
-
 Route::prefix('driver')->group(function () {
     Route::post('/register', [DriverAuthController::class, 'register']);
     Route::post('/login', [DriverAuthController::class, 'login']);
