@@ -41,4 +41,8 @@ return [
         'timeout' => (int) env('MAPBOX_TIMEOUT', 5),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
 ];

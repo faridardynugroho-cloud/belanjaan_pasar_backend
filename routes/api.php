@@ -20,8 +20,8 @@ Route::get('/user', function (Request $request) {
 
 // ============================ Location Check ============================
 Route::post('/location/check', LocationCheckController::class)
-->middleware('throttle:30,1')
-->name('location.check');
+    ->middleware('throttle:30,1')
+    ->name('location.check');
 
 Route::prefix('catalog')->name('catalog.')->group(function () {
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -36,6 +36,7 @@ Route::prefix('customer')->group(function () {
     Route::post('/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
     Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware('throttle:10,1');
     Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/google', [CustomerAuthController::class, 'google'])->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'customer'])->group(function () {
 
