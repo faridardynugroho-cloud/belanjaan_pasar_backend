@@ -26,6 +26,11 @@ class AddressesRelationManager extends RelationManager
                 TextColumn::make('recipient_name')->label('Penerima'),
                 TextColumn::make('phone')->label('Telepon'),
                 TextColumn::make('full_address')->label('Alamat')->limit(80)->wrap(),
+                TextColumn::make('landmark')->label('Patokan')->placeholder('-')->toggleable(),
+                TextColumn::make('kelurahan')->label('Kelurahan')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('kecamatan')->label('Kecamatan')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('city')->label('Kota/Kabupaten')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('postal_code')->label('Kode pos')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->recordActions([
                 Action::make('lokasi')
