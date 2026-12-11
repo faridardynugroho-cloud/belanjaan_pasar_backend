@@ -29,6 +29,7 @@ class AddressResource extends JsonResource
             'latitude' => (float) $this->latitude,
             'longitude' => (float) $this->longitude,
             'market_id' => $this->market_id,
+            'market_name' => $this->market?->name,
             'distance_km' => $this->distance_km !== null ? (float) $this->distance_km : null,
             'is_default' => (bool) $this->is_default,
         ];

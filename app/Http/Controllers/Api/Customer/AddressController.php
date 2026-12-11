@@ -22,7 +22,7 @@ class AddressController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         return AddressResource::collection(
-            $request->user()->addresses()->orderBy('address_id')->get(),
+            $request->user()->addresses()->with('market')->orderBy('address_id')->get(),
         );
     }
 
@@ -152,7 +152,7 @@ class AddressController extends Controller
         $atribut = [
             'label' => $data['label'],
             'recipient_name' => $data['recipient_name'],
-            'recipient_phone' => $data['recipient_phone'] ?? $user->phone,
+            'recipient_phone' => $data['recipient_phone'],
             'street_address' => $data['street_address'],
             'kelurahan' => $data['kelurahan'],
             'kecamatan' => $data['kecamatan'],

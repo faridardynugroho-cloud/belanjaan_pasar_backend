@@ -13,7 +13,7 @@ beforeEach(function () {
 function alamatBuatPasar(float $lat = -6.20, float $lng = 106.80): Market
 {
     return Market::create([
-        'name' => 'Pasar '.fake()->unique()->word(),
+        'name' => 'Pasar ' . fake()->unique()->word(),
         'address' => 'Jl. Pasar Test',
         'latitude' => $lat,
         'longitude' => $lng,
@@ -26,6 +26,7 @@ function alamatPayload(array $override = []): array
     return array_merge([
         'label' => 'Rumah',
         'recipient_name' => 'Siti Aminah',
+        'recipient_phone' => '081299990001',
         'street_address' => 'Jl. Melati No. 14 RT 04/RW 02',
         'kelurahan' => 'Petukangan Utara',
         'kecamatan' => 'Pesanggrahan',
@@ -62,7 +63,7 @@ it('membuat alamat pertama sebagai utama, menyusun full_address, dan mengisi pas
         ->assertJsonPath('data.kecamatan', 'Pesanggrahan')
         ->assertJsonPath('data.is_default', true)
         ->assertJsonPath('data.market_id', $pasar->market_id)
-        ->assertJsonPath('data.recipient_phone', '081234500001'); // dari akun, karena tidak dikirim
+        ->assertJsonPath('data.recipient_phone', '081299990001');
 
     expect(Address::count())->toBe(1)
         ->and(Address::first()->distance_km)->not->toBeNull();
@@ -204,4 +205,20 @@ it('menyusun full_address tanpa bagian yang kosong', function () {
     expect(Address::buildFullAddress('Jl. Melati 14', null, 'Pesanggrahan', null, null))
         ->toBe('Jl. Melati 14, Pesanggrahan')
         ->and(Address::buildFullAddress(null, null, null, null, null))->toBe('');
+});
+
+it('menolak alamat tanpa nomor HP penerima', function () {
+    alamatBuatPasar();
+    $this->actingAs(alamatCustomer(), 'sanctum')
+        ->postJson('/api/customer/addresses', alamatPayload(['recipient_phone' => null]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('recipient_phone');
+});
+
+it('menolak nomor HP penerima dengan format salah', function () {
+    alamatBuatPasar();
+    $this->actingAs(alamatCustomer(), 'sanctum')
+        ->postJson('/api/customer/addresses', alamatPayload(['recipient_phone' => '12345']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('recipient_phone');
 });
