@@ -36,7 +36,8 @@ class PasswordResetOtpService
     }
 
     /** Cek kode. Hangus setelah benar dipakai atau setelah MAX_ATTEMPTS kali salah. */
-    public function verify(string $email, string $code): bool
+        /** Cek kode. $consume=false hanya memeriksa (kode tetap berlaku untuk langkah reset). */
+    public function verify(string $email, string $code, bool $consume = true): bool
     {
         $email = Str::lower($email);
         $key = $this->codeKey($email);
@@ -47,8 +48,10 @@ class PasswordResetOtpService
         }
 
         if (hash_equals($data['hash'], $this->hash($code))) {
-            Cache::forget($key);
-            Cache::forget($this->cooldownKey($email));
+            if ($consume) {
+                Cache::forget($key);
+                Cache::forget($this->cooldownKey($email));
+            }
 
             return true;
         }
@@ -62,6 +65,12 @@ class PasswordResetOtpService
         }
 
         return false;
+    }
+
+    /** Hanya memeriksa kode, tanpa menghabiskannya. */
+    public function check(string $email, string $code): bool
+    {
+        return $this->verify($email, $code, consume: false);
     }
 
     private function hash(string $code): string

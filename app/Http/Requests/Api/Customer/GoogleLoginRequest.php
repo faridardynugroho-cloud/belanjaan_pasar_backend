@@ -20,6 +20,9 @@ class GoogleLoginRequest extends FormRequest
         return [
             'id_token' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'id_token' => ['required', 'string'],
+            'mode' => ['nullable', 'in:login,register'],
+            'device_name' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

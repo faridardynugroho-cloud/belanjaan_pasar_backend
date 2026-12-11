@@ -71,3 +71,25 @@ it('menolak token Google yang tidak valid', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('id_token');
 });
+
+it('menolak daftar Google untuk akun yang sudah terdaftar', function () {
+    User::factory()->create([
+        'email' => 'budi@example.test',
+        'email_verified_at' => now(),
+        'google_id' => 'google-123',
+    ]);
+    anggapGoogle(profilGoogle());
+
+    $this->postJson('/api/customer/google', ['id_token' => 'apa-saja', 'mode' => 'register'])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'ACCOUNT_EXISTS')
+        ->assertJsonMissingPath('token');
+});
+
+it('tetap mendaftarkan akun Google baru pada mode daftar', function () {
+    anggapGoogle(profilGoogle());
+
+    $this->postJson('/api/customer/google', ['id_token' => 'apa-saja', 'mode' => 'register'])
+        ->assertOk()
+        ->assertJsonPath('is_new', true);
+});
