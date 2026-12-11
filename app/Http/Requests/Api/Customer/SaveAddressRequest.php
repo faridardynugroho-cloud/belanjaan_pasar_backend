@@ -25,7 +25,7 @@ class SaveAddressRequest extends FormRequest
         return [
             'label' => ['required', 'string', 'max:50'],
             'recipient_name' => ['required', 'string', 'max:255'],
-            'recipient_phone' => ['nullable', 'string', 'max:20'], // kosong: pakai nomor akun customer
+            'recipient_phone' => ['required', 'string', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/', 'max:20'],
             'street_address' => ['required', 'string', 'max:500'],
             'kelurahan' => ['required', 'string', 'max:100'],
             'kecamatan' => ['required', 'string', 'max:100'],
@@ -36,6 +36,15 @@ class SaveAddressRequest extends FormRequest
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'market_id' => ['nullable', 'integer', 'exists:markets,market_id'],
             'is_default' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'recipient_phone.required' => 'Nomor HP penerima wajib diisi.',
+            'recipient_phone.regex' => 'Nomor HP penerima tidak valid. Contoh: 081234567890.',
         ];
     }
 }
