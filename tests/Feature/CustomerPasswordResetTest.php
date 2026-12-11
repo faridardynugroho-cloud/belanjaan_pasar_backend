@@ -106,3 +106,27 @@ it('menolak kata sandi baru yang kurang dari 8 karakter', function () {
         'password' => 'pendek',
     ])->assertUnprocessable()->assertJsonValidationErrors('password');
 });
+
+it('memeriksa kode tanpa menghabiskannya', function () {
+    customerTerverifikasi();
+    $kode = mintaKodeReset();
+
+    $this->postJson('/api/customer/password/check', ['email' => 'siti@example.test', 'code' => $kode])
+        ->assertOk();
+
+    // kode yang sama masih berlaku untuk langkah reset
+    $this->postJson('/api/customer/password/reset', [
+        'email' => 'siti@example.test',
+        'code' => $kode,
+        'password' => 'passwordbaru1',
+    ])->assertOk();
+});
+
+it('menolak kode yang salah saat pemeriksaan', function () {
+    customerTerverifikasi();
+    mintaKodeReset();
+
+    $this->postJson('/api/customer/password/check', ['email' => 'siti@example.test', 'code' => '000000'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('code');
+});

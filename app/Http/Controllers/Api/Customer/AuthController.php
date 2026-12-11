@@ -12,6 +12,7 @@ use App\Http\Resources\Marketplace\CustomerResource;
 use App\Http\Requests\Api\Customer\GoogleLoginRequest;
 use App\Http\Requests\Api\Customer\ForgotPasswordRequest;
 use App\Http\Requests\Api\Customer\ResetPasswordRequest;
+use App\Http\Requests\Api\Customer\CheckResetCodeRequest;
 use App\Services\PasswordResetOtpService;
 use App\Services\GoogleIdTokenVerifier;
 use Illuminate\Support\Str;
@@ -130,6 +131,26 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Cek kode lupa password saja (belum mengganti password), supaya app bisa lanjut ke layar password baru. */
+    public function checkResetCode(CheckResetCodeRequest $request): JsonResponse
+    {
+        $email = $request->string('email')->toString();
+
+        $user = User::query()
+            ->where('email', $email)
+            ->where('role', UserRole::Customer->value)
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        if (! $user || ! $this->resetOtp->check($email, $request->string('code')->toString())) {
+            throw ValidationException::withMessages([
+                'code' => ['Kode salah atau sudah kedaluwarsa.'],
+            ]);
+        }
+
+        return response()->json(['message' => 'Kode benar.']);
+    }
+
     /** Reset password: kode benar -> kata sandi diganti dan semua sesi lama dicabut. */
     public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
@@ -206,6 +227,14 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'id_token' => ['Email ini tidak dapat dipakai masuk sebagai pelanggan.'],
             ]);
+        }
+
+        // Mode daftar: akun yang sudah terdaftar (email terverifikasi) tidak boleh "didaftarkan" lagi
+        if ($user && $user->email_verified_at !== null && $request->input('mode') === 'register') {
+            return response()->json([
+                'error_code' => 'ACCOUNT_EXISTS',
+                'message' => 'Akun Google ini sudah terdaftar. Silakan masuk.',
+            ], 409);
         }
 
         if (! $user) {
