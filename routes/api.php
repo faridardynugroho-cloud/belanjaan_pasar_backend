@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\DriverVerificationController;
+use App\Http\Controllers\Api\Catalog\BannerController;
 use App\Http\Controllers\Api\Catalog\CategoryController;
 use App\Http\Controllers\Api\Catalog\ProductController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
@@ -24,6 +25,7 @@ Route::post('/location/check', LocationCheckController::class)
     ->name('location.check');
 
 Route::prefix('catalog')->name('catalog.')->group(function () {
+    Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
