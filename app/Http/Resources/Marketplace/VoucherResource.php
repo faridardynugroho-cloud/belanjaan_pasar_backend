@@ -26,6 +26,9 @@ class VoucherResource extends JsonResource
             'max_discount' => $this->max_discount !== null ? (float) $this->max_discount : null,
             'min_purchase' => (float) $this->min_purchase,
             'points_cost' => $this->points_cost,
+            'per_user_limit' => $this->per_user_limit,
+            'limit_reached' => isset($this->ditukar_saya_count)
+                && $this->ditukar_saya_count >= $this->per_user_limit,
             'valid_until' => $this->ends_at->timezone(config('poin.timezone'))->toDateString(),
             'quota_left' => $this->quota === null ? null : max(0, $this->quota - $terpakai),
         ];

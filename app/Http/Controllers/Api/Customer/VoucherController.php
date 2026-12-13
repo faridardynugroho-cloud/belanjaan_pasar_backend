@@ -14,11 +14,15 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class VoucherController extends Controller
 {
     /** Katalog "Tukar Poin": voucher berlaku yang punya harga poin, populer lebih dulu. */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
+        $userId = $request->user()->getKey();
         return VoucherResource::collection(
             Voucher::bisaDitukar()
-                ->withCount('userVouchers')
+                ->withCount([
+                    'userVouchers',
+                    'userVouchers as ditukar_saya_count' => fn($q) => $q->where('user_id', $userId),
+                ])
                 ->orderBy('points_cost')
                 ->get(),
         );
