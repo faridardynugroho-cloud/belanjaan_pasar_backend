@@ -15,6 +15,7 @@ class VoucherUsage extends Model
 
     protected $fillable = [
         'voucher_id',
+        'user_voucher_id',
         'user_id',
         'order_id',
         'discount_amount',
@@ -41,5 +42,9 @@ class VoucherUsage extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class, 'order_id', 'order_id');
+    }
+    public function userVoucher(): BelongsTo
+    {
+        return $this->belongsTo(UserVoucher::class, 'user_voucher_id', 'user_voucher_id');
     }
 }

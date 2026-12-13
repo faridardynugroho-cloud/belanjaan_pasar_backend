@@ -26,6 +26,7 @@ class ShoppingRequest extends Model
     protected $fillable = [
         'user_id',
         'market_id',
+        'fulfillment_type',
         'request_number',
         'original_list',
         'notes',
@@ -38,6 +39,8 @@ class ShoppingRequest extends Model
         'total',
         'total_weight_grams',
         'status',
+        'estimated_at',
+        'completed_at',
     ];
 
     protected function casts(): array
@@ -48,6 +51,8 @@ class ShoppingRequest extends Model
             'service_fee' => 'decimal:2',
             'total' => 'decimal:2',
             'total_weight_grams' => 'integer',
+            'estimated_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
