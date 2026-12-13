@@ -226,3 +226,48 @@ it('favorit bersifat idempotent dan bisa dihapus', function () {
     $this->actingAs($user, 'sanctum')->deleteJson("/api/customer/favorites/{$produk->product_id}")->assertOk();
     expect($user->favorites()->count())->toBe(0);
 });
+
+it('menolak penukaran kedua bila batas per customer 1', function () {
+    $user = rewardCustomer(200);
+    $voucher = rewardVoucher(['per_user_limit' => 1]);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertCreated();
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VOUCHER_LIMIT_REACHED');
+
+    // poin tidak terpotong dua kali dan hanya ada satu voucher
+    expect($user->fresh()->points_balance)->toBe(150);
+    expect(UserVoucher::where('user_id', $user->user_id)->count())->toBe(1);
+});
+
+it('mengizinkan penukaran berulang sampai batas per customer', function () {
+    $user = rewardCustomer(300);
+    $voucher = rewardVoucher(['per_user_limit' => 2]);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")->assertCreated();
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")->assertCreated();
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VOUCHER_LIMIT_REACHED');
+
+    expect($user->fresh()->points_balance)->toBe(200);
+});
+
+it('katalog menandai voucher yang sudah mencapai batas penukaran', function () {
+    $user = rewardCustomer(100);
+    $voucher = rewardVoucher(['per_user_limit' => 1]);
+
+    $this->actingAs($user, 'sanctum')->getJson('/api/customer/vouchers')
+        ->assertOk()
+        ->assertJsonPath('data.0.limit_reached', false);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertCreated();
+
+    $this->actingAs($user, 'sanctum')->getJson('/api/customer/vouchers')
+        ->assertJsonPath('data.0.limit_reached', true);
+});

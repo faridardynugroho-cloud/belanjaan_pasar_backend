@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 class VoucherTukarService
 {
     /**
-     * Tukar poin dengan voucher. Baris voucher dikunci supaya kuota terakhir
-     * tidak bisa direbut dua orang bersamaan; poin dipotong lewat PoinService
-     * dalam transaksi yang sama, jadi kalau poin kurang, tidak ada yang tersimpan.
+     * Tukar poin dengan voucher. Baris voucher dikunci supaya kuota terakhir dan batas
+     * per customer tidak bisa diterobos bersamaan; poin dipotong lewat PoinService dalam
+     * transaksi yang sama, jadi kalau poin kurang, tidak ada yang tersimpan.
      */
     public static function tukar(User $user, int $voucherId): UserVoucher
     {
@@ -32,6 +32,18 @@ class VoucherTukarService
             if ($voucher->quota !== null
                 && UserVoucher::where('voucher_id', $voucher->getKey())->count() >= $voucher->quota) {
                 throw new RewardException('VOUCHER_SOLD_OUT', 'Kuota voucher ini sudah habis.');
+            }
+
+            // Batas per customer: dihitung dari semua penukaran voucher ini oleh user yang sama
+            $sudahDitukar = UserVoucher::where('voucher_id', $voucher->getKey())
+                ->where('user_id', $user->getKey())
+                ->count();
+
+            if ($sudahDitukar >= $voucher->per_user_limit) {
+                throw new RewardException(
+                    'VOUCHER_LIMIT_REACHED',
+                    'Kamu sudah mencapai batas penukaran voucher ini.',
+                );
             }
 
             PoinService::kurangi(
