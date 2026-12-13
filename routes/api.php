@@ -24,30 +24,32 @@ Route::post('/location/check', LocationCheckController::class)
     ->middleware('throttle:30,1')
     ->name('location.check');
 
-Route::prefix('catalog')->name('catalog.')->group(function () {
-    Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
-    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
-    Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
-});
 // ============================ Customer routes ==========================
 Route::prefix('customer')->group(function () {
 
     // ======================== Registration & Authentication =========================
-    Route::post('/register', [CustomerAuthController::class, 'register'])->middleware('throttle:10,1');
-    Route::post('/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
-    Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware('throttle:10,1');
-    Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/google', [CustomerAuthController::class, 'google'])->middleware('throttle:10,1');
-    Route::post('/password/forgot', [CustomerAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
-    Route::post('/password/check', [CustomerAuthController::class, 'checkResetCode'])->middleware('throttle:10,1');
-    Route::post('/password/reset', [CustomerAuthController::class, 'resetPassword'])->middleware('throttle:10,1');
+    Route::post('/register', [CustomerAuthController::class, 'register'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/otp/verify', [CustomerAuthController::class, 'verifyOtp'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/otp/resend', [CustomerAuthController::class, 'resendOtp'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/login', [CustomerAuthController::class, 'login'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/google', [CustomerAuthController::class, 'google'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/password/forgot', [CustomerAuthController::class, 'forgotPassword'])->middleware(['throttle:5,1', 'cegah.ganda:3']);
+    Route::post('/password/check', [CustomerAuthController::class, 'checkResetCode'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
+    Route::post('/password/reset', [CustomerAuthController::class, 'resetPassword'])->middleware(['throttle:10,1', 'cegah.ganda:3']);
 
-    Route::middleware(['auth:sanctum', 'customer'])->group(function () {
+    Route::middleware(['auth:sanctum', 'customer', 'cegah.ganda:3'])->group(function () {
 
         // ======================== Login & Logout =========================
         Route::get('/me', [CustomerAuthController::class, 'me']);
         Route::post('/logout', [CustomerAuthController::class, 'logout']);
+        
+        // ======================== Catalog =========================
+        Route::prefix('catalog')->name('catalog.')->group(function () {
+            Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
+            Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+            Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+            Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
+        });
 
         // ======================== Addresses =========================
         Route::get('/addresses', [CustomerAddressController::class, 'index']);
@@ -68,9 +70,9 @@ Route::prefix('driver')->group(function () {
         Route::get('/me', [DriverAuthController::class, 'me']);
         Route::post('/logout', [DriverAuthController::class, 'logout']);
 
-        Route::middleware('driver.approved')->group(function () {
+        Route::middleware(['driver.approved', 'cegah.ganda:3'])->group(function () {
             Route::patch('/availability', [AvailabilityController::class, 'update']);
-            Route::put('/location', [LocationController::class, 'update']);
+            Route::put('/location', [LocationController::class, 'update'])->withoutMiddleware('cegah.ganda');
 
             Route::get('/deliveries/current', [DeliveryController::class, 'current']);
             Route::get('/deliveries/history', [DeliveryController::class, 'history']);
