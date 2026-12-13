@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -45,6 +46,7 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'birth_date' => 'date',
             'email_verified_at' => 'datetime',
+            'points_balance' => 'integer',
         ];
     }
 
@@ -147,6 +149,37 @@ class User extends Authenticatable implements FilamentUser
             'user_id',
             'driver_profile_id',
         );
+    }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class, 'user_id', 'user_id');
+    }
+
+    public function favoriteProducts(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'favorites', 'user_id', 'product_id', 'user_id', 'product_id')
+            ->withTimestamps();
+    }
+
+    public function pointTransactions(): HasMany
+    {
+        return $this->hasMany(PointTransaction::class, 'user_id', 'user_id');
+    }
+
+    public function dailyCheckins(): HasMany
+    {
+        return $this->hasMany(DailyCheckin::class, 'user_id', 'user_id');
+    }
+
+    public function userVouchers(): HasMany
+    {
+        return $this->hasMany(UserVoucher::class, 'user_id', 'user_id');
+    }
+
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class, 'user_id', 'user_id');
     }
 
     public function canAccessPanel(Panel $panel): bool

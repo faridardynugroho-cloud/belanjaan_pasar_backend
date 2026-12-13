@@ -33,6 +33,7 @@ class Voucher extends Model
         'starts_at',
         'ends_at',
         'is_active',
+        'points_cost',
     ];
 
     protected function casts(): array
@@ -46,6 +47,7 @@ class Voucher extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
+            'points_cost' => 'integer',
         ];
     }
 
@@ -54,10 +56,21 @@ class Voucher extends Model
         return $this->hasMany(VoucherUsage::class, 'voucher_id', 'voucher_id');
     }
 
+    public function userVouchers(): HasMany
+    {
+        return $this->hasMany(UserVoucher::class, 'voucher_id', 'voucher_id');
+    }
+
+    /** Voucher yang tampil di halaman "Tukar Poin". */
+    public function scopeBisaDitukar(Builder $query): Builder
+    {
+        return $query->berlaku()->whereNotNull('points_cost');
+    }
+
     /** Kode disimpan huruf besar tanpa spasi, jadi "hemat10" dan "HEMAT10" dianggap sama. */
     protected function code(): Attribute
     {
-        return Attribute::make(set: fn (string $value) => strtoupper(trim($value)));
+        return Attribute::make(set: fn(string $value) => strtoupper(trim($value)));
     }
 
     public function scopeBerlaku(Builder $query): Builder

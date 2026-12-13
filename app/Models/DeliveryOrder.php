@@ -63,6 +63,7 @@ class DeliveryOrder extends Model
         'started_at',
         'completed_at',
         'proof_photo',
+        'pickup_photo',
         'received_by',
         'received_note',
     ];

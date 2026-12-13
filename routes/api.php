@@ -4,6 +4,9 @@ use App\Http\Controllers\Api\Admin\DriverVerificationController;
 use App\Http\Controllers\Api\Catalog\BannerController;
 use App\Http\Controllers\Api\Catalog\CategoryController;
 use App\Http\Controllers\Api\Catalog\ProductController;
+use App\Http\Controllers\Api\Customer\FavoriteController;
+use App\Http\Controllers\Api\Customer\PoinController;
+use App\Http\Controllers\Api\Customer\VoucherController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressController;
@@ -42,7 +45,7 @@ Route::prefix('customer')->group(function () {
         // ======================== Login & Logout =========================
         Route::get('/me', [CustomerAuthController::class, 'me']);
         Route::post('/logout', [CustomerAuthController::class, 'logout']);
-        
+
         // ======================== Catalog =========================
         Route::prefix('catalog')->name('catalog.')->group(function () {
             Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
@@ -58,6 +61,24 @@ Route::prefix('customer')->group(function () {
         Route::put('/addresses/{address}', [CustomerAddressController::class, 'update'])->whereNumber('address');
         Route::delete('/addresses/{address}', [CustomerAddressController::class, 'destroy'])->whereNumber('address');
         Route::patch('/addresses/{address}/default', [CustomerAddressController::class, 'setDefault'])->whereNumber('address');
+
+        // ======================== Favorites =========================
+        // Idempotent, jadi dikeluarkan dari cegah.ganda (supaya toggle cepat tidak kena 409)
+        Route::get('/favorites', [FavoriteController::class, 'index']);
+        Route::put('/favorites/{product}', [FavoriteController::class, 'store'])
+            ->whereNumber('product')->withoutMiddleware('cegah.ganda');
+        Route::delete('/favorites/{product}', [FavoriteController::class, 'destroy'])
+            ->whereNumber('product')->withoutMiddleware('cegah.ganda');
+
+        // ======================== Points =========================
+        Route::get('/points', [PoinController::class, 'show']);
+        Route::get('/points/history', [PoinController::class, 'history']);
+        Route::post('/points/claim', [PoinController::class, 'claim']);
+
+        // ======================== Vouchers =========================
+        Route::get('/vouchers', [VoucherController::class, 'index']);
+        Route::get('/vouchers/mine', [VoucherController::class, 'mine']);
+        Route::post('/vouchers/{voucher}/redeem', [VoucherController::class, 'redeem'])->whereNumber('voucher');
     });
 });
 
