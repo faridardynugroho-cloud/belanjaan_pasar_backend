@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureCustomer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Http\Middleware\CegahRequestGanda;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'driver.approved' => EnsureApprovedDriver::class,
             'admin' => EnsureAdmin::class,
             'customer' => EnsureCustomer::class,
+            'cegah.ganda' => CegahRequestGanda::class,
         ]);
 
         $middleware->trustProxies(at: '*');
