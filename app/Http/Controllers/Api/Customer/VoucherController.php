@@ -21,7 +21,11 @@ class VoucherController extends Controller
             Voucher::bisaDitukar()
                 ->withCount([
                     'userVouchers' => fn($q) => $q->dihitung(),
-                    'userVouchers as ditukar_saya_count' => fn($q) => $q->dihitung()->where('user_id', $userId),
+                    'userVouchers as ditukar_saya_count' => fn($q) => $q->dihitung()
+                        ->where('user_id', $userId)
+                        ->where(fn($w) => $w
+                            ->whereNull('vouchers.period_started_at')
+                            ->orWhereColumn('user_vouchers.redeemed_at', '>=', 'vouchers.period_started_at')),
                 ])
                 ->orderBy('points_cost')
                 ->get(),

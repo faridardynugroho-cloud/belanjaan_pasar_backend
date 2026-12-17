@@ -36,10 +36,15 @@ class VoucherTukarService
                 throw new RewardException('VOUCHER_SOLD_OUT', 'Kuota voucher ini sudah habis.');
             }
 
-            // Batas per customer: dihitung dari semua penukaran voucher ini oleh user yang sama
+            // Batas per customer: penukaran voucher ini oleh user yang sama di periode berjalan
+            // (periode baru dimulai tiap voucher dihidupkan lagi); kuota total tetap kumulatif.
             $sudahDitukar = UserVoucher::where('voucher_id', $voucher->getKey())
                 ->where('user_id', $user->getKey())
                 ->dihitung()
+                ->when(
+                    $voucher->period_started_at !== null,
+                    fn($q) => $q->where('redeemed_at', '>=', $voucher->period_started_at),
+                )
                 ->count();
 
             if ($sudahDitukar >= $voucher->per_user_limit) {
