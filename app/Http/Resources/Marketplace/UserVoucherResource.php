@@ -21,7 +21,10 @@ class UserVoucherResource extends JsonResource
             'points_spent' => $this->points_spent,
             'redeemed_at' => $this->redeemed_at->toIso8601String(),
             'used_at' => $this->used_at?->toIso8601String(),
-            'voucher' => new VoucherResource($this->whenLoaded('voucher')),
+            'voucher' => $this->whenLoaded('voucher', fn() => [
+                ...(new VoucherResource($this->voucher))->toArray($request),
+                'valid_until' => $this->expires_at->timezone(config('poin.timezone'))->toDateString(),
+            ]),
         ];
     }
 }

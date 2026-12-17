@@ -92,26 +92,22 @@ class PoinService
         });
     }
 
-    /**
-     * Keadaan klaim harian untuk layar Poin.
-     *
-     * Siklus 7 hari berjalan mengikuti kalender (WIB) sejak klaim pertama user dan
-     * terus berulang. Belum pernah klaim: hari ini = hari ke-1. Setiap hari dalam
-     * siklus berstatus: terklaim | siap (hari ini, belum diklaim) | terlewat (sudah lewat,
-     * tidak bisa diklaim) | besok | terkunci.
-     */
     public static function status(User $user): array
     {
         $zona = config('poin.timezone');
         $sekarang = now($zona);
         $hariIni = $sekarang->copy()->startOfDay();
 
-        $pertama = DailyCheckin::where('user_id', $user->getKey())->min('claim_date');
-        $awal = $pertama ? Carbon::parse($pertama, $zona)->startOfDay() : $hariIni->copy();
+        $terakhir = DailyCheckin::where('user_id', $user->getKey())
+            ->latest('claim_date')
+            ->first();
 
-        // Selisih hari bulat (WIB tidak punya DST, jadi aman dihitung dari detik)
-        $selisih = max(0, intdiv($hariIni->timestamp - $awal->timestamp, 86400));
-        $hariKe = ($selisih % self::HARI_SIKLUS) + 1;
+        $hariKe = match ($terakhir?->claim_date->toDateString()) {
+            $hariIni->toDateString() => $terakhir->cycle_day,
+            $hariIni->copy()->subDay()->toDateString() => ($terakhir->cycle_day % self::HARI_SIKLUS) + 1,
+            default => 1,
+        };
+
         $awalSiklus = $hariIni->copy()->subDays($hariKe - 1);
 
         $diklaim = DailyCheckin::where('user_id', $user->getKey())
@@ -120,7 +116,7 @@ class PoinService
                 $awalSiklus->copy()->addDays(self::HARI_SIKLUS - 1)->toDateString(),
             ])
             ->pluck('claim_date')
-            ->map(fn ($tanggal) => Carbon::parse($tanggal)->toDateString())
+            ->map(fn($tanggal) => Carbon::parse($tanggal)->toDateString())
             ->all();
 
         $besok = $hariIni->copy()->addDay();

@@ -85,39 +85,44 @@ it('klaim berturut-turut naik ke hari berikutnya', function () {
         ->assertJsonPath('data.total_points', 25);   // 10 + 15
 });
 
-it('hari yang terlewat tidak bisa diklaim dan siklus terus berjalan', function () {
+it('bolos satu hari membuat klaim kembali ke hari ke-1', function () {
     $user = rewardCustomer();
 
     // klaim pertama = hari ke-1
     $this->actingAs($user, 'sanctum')->postJson('/api/customer/points/claim')->assertOk();
 
-    // dua hari kemudian: hari ke-2 terlewat, yang bisa diklaim hari ke-3 (20 poin)
+    // dua hari kemudian: satu hari dilewati, jadi reset
     $this->travelTo(now('Asia/Jakarta')->addDays(2));
 
     $this->actingAs($user, 'sanctum')->getJson('/api/customer/points')
         ->assertOk()
-        ->assertJsonPath('data.today_day', 3)
-        ->assertJsonPath('data.days.0.status', 'terklaim')
-        ->assertJsonPath('data.days.1.status', 'terlewat')
-        ->assertJsonPath('data.days.2.status', 'siap');
+        ->assertJsonPath('data.today_day', 1)
+        ->assertJsonPath('data.claimed_days', 0)
+        ->assertJsonPath('data.days.0.status', 'siap');
 
     $this->actingAs($user, 'sanctum')->postJson('/api/customer/points/claim')
         ->assertOk()
-        ->assertJsonPath('data.total_points', 30);   // 10 + 20, hari ke-2 hangus
+        ->assertJsonPath('data.total_points', 20);   // 10 + 10, saldo lama tidak hilang
 });
 
 it('setelah hari ke-7 siklus kembali ke hari ke-1', function () {
     $user = rewardCustomer();
 
-    $this->actingAs($user, 'sanctum')->postJson('/api/customer/points/claim')->assertOk();
+    // klaim 7 hari berturut-turut
+    foreach (range(1, 7) as $hari) {
+        $this->actingAs($user, 'sanctum')->postJson('/api/customer/points/claim')
+            ->assertOk()
+            ->assertJsonPath('data.today_day', $hari);
 
-    // tujuh hari kemudian = hari ke-1 siklus berikutnya
-    $this->travelTo(now('Asia/Jakarta')->addDays(7));
+        $this->travelTo(now('Asia/Jakarta')->addDay());
+    }
 
+    // hari ke-8 = hari ke-1 siklus baru
     $this->actingAs($user, 'sanctum')->postJson('/api/customer/points/claim')
         ->assertOk()
         ->assertJsonPath('data.today_day', 1)
-        ->assertJsonPath('data.total_points', 20);   // 10 + 10
+        ->assertJsonPath('data.claimed_days', 1)
+        ->assertJsonPath('data.total_points', 250);   // 240 dari siklus pertama + 10
 });
 
 it('memberi 30 poin untuk setiap produk yang diulas, sekali per produk', function () {

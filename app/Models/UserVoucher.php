@@ -17,13 +17,21 @@ class UserVoucher extends Model
 
     protected $primaryKey = 'user_voucher_id';
 
-    protected $fillable = ['user_id', 'voucher_id', 'points_spent', 'redeemed_at', 'used_at'];
+    protected $fillable = ['user_id', 'voucher_id', 'points_spent', 'redeemed_at', 'expires_at', 'used_at'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (UserVoucher $klaim) {
+            $klaim->expires_at ??= $klaim->voucher->ends_at;
+        });
+    }
 
     protected function casts(): array
     {
         return [
             'points_spent' => 'integer',
             'redeemed_at' => 'datetime',
+            'expires_at' => 'datetime',
             'used_at' => 'datetime',
         ];
     }
@@ -50,12 +58,18 @@ class UserVoucher extends Model
             return self::STATUS_TERPAKAI;
         }
 
-        return $this->voucher->ends_at->isPast() ? self::STATUS_KEDALUWARSA : self::STATUS_AKTIF;
+        return $this->expires_at->isPast() ? self::STATUS_KEDALUWARSA : self::STATUS_AKTIF;
     }
 
     public function scopeAktif(Builder $query): Builder
     {
-        return $query->whereNull('used_at')
-            ->whereHas('voucher', fn (Builder $v) => $v->where('ends_at', '>=', now()));
+        return $query->whereNull('used_at')->where('expires_at', '>=', now());
+    }
+
+    public function scopeDihitung(Builder $query): Builder
+    {
+        return $query->where(fn(Builder $q) => $q
+            ->whereNotNull('used_at')
+            ->orWhere('expires_at', '>=', now()));
     }
 }

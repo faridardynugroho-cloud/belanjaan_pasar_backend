@@ -14,7 +14,7 @@ class VoucherResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $terpakai = $this->user_vouchers_count ?? $this->userVouchers()->count();
+        $terpakai = $this->user_vouchers_count ?? $this->userVouchers()->dihitung()->count();
 
         return [
             'voucher_id' => $this->voucher_id,

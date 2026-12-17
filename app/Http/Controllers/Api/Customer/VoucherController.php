@@ -20,8 +20,8 @@ class VoucherController extends Controller
         return VoucherResource::collection(
             Voucher::bisaDitukar()
                 ->withCount([
-                    'userVouchers',
-                    'userVouchers as ditukar_saya_count' => fn($q) => $q->where('user_id', $userId),
+                    'userVouchers' => fn($q) => $q->dihitung(),
+                    'userVouchers as ditukar_saya_count' => fn($q) => $q->dihitung()->where('user_id', $userId),
                 ])
                 ->orderBy('points_cost')
                 ->get(),
