@@ -62,11 +62,12 @@ class VoucherService
                 $milik = UserVoucher::whereKey($userVoucherId)
                     ->where('user_id', $row->user_id)
                     ->whereNull('used_at')
+                    ->where('expires_at', '>=', now())
                     ->lockForUpdate()
                     ->first();
 
                 if (! $milik) {
-                    throw new DomainException('Voucher tidak ditemukan atau sudah dipakai.');
+                    throw new DomainException('Voucher tidak ditemukan, sudah dipakai, atau kedaluwarsa.');
                 }
 
                 $voucher = Voucher::whereKey($milik->voucher_id)->lockForUpdate()->firstOrFail();

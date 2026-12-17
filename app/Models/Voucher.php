@@ -36,6 +36,18 @@ class Voucher extends Model
         'points_cost',
     ];
 
+    protected static function booted(): void
+    {
+        static::updating(function (Voucher $voucher) {
+            if ($voucher->isDirty('ends_at') && $voucher->getOriginal('ends_at')->isFuture()) {
+                $voucher->userVouchers()
+                    ->whereNull('used_at')
+                    ->where('expires_at', '>=', now())
+                    ->update(['expires_at' => $voucher->ends_at]);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

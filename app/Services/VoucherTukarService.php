@@ -29,14 +29,17 @@ class VoucherTukarService
                 throw new RewardException('VOUCHER_EXPIRED', 'Voucher ini sudah tidak berlaku.');
             }
 
-            if ($voucher->quota !== null
-                && UserVoucher::where('voucher_id', $voucher->getKey())->count() >= $voucher->quota) {
+            if (
+                $voucher->quota !== null
+                && UserVoucher::where('voucher_id', $voucher->getKey())->dihitung()->count() >= $voucher->quota
+            ) {
                 throw new RewardException('VOUCHER_SOLD_OUT', 'Kuota voucher ini sudah habis.');
             }
 
             // Batas per customer: dihitung dari semua penukaran voucher ini oleh user yang sama
             $sudahDitukar = UserVoucher::where('voucher_id', $voucher->getKey())
                 ->where('user_id', $user->getKey())
+                ->dihitung()
                 ->count();
 
             if ($sudahDitukar >= $voucher->per_user_limit) {

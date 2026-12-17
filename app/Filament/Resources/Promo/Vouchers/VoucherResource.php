@@ -175,7 +175,7 @@ class VoucherResource extends Resource
             ->modifyQueryUsing(fn(Builder $query) => $query->withCount([
                 'usages as terpakai_count' => fn(Builder $q) => $q->where('status', VoucherUsage::STATUS_APPLIED),
                 'usages as semua_pemakaian_count',
-                'userVouchers as ditukar_count',
+                'userVouchers as ditukar_count' => fn(Builder $q) => $q->dihitung(),
             ]))
             ->defaultSort('created_at', 'desc')
             ->columns([
