@@ -184,7 +184,15 @@ class VoucherService
                 throw new DomainException('Kuota voucher sudah habis.');
             }
 
-            if ((clone $dipakai)->where('user_id', $user->getKey())->count() >= $voucher->per_user_limit) {
+            // Batas per customer hanya menghitung pemakaian di periode berjalan
+            // (periode baru dimulai tiap voucher dihidupkan lagi); kuota total tetap kumulatif.
+            $dipakaiUser = (clone $dipakai)->where('user_id', $user->getKey());
+
+            if ($voucher->period_started_at !== null) {
+                $dipakaiUser->where('created_at', '>=', $voucher->period_started_at);
+            }
+
+            if ($dipakaiUser->count() >= $voucher->per_user_limit) {
                 throw new DomainException('Anda sudah mencapai batas pemakaian voucher ini.');
             }
         }

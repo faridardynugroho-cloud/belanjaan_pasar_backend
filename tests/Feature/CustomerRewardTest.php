@@ -276,3 +276,43 @@ it('katalog menandai voucher yang sudah mencapai batas penukaran', function () {
     $this->actingAs($user, 'sanctum')->getJson('/api/customer/vouchers')
         ->assertJsonPath('data.0.limit_reached', true);
 });
+
+it('voucher yang dihidupkan lagi membuat jatah per customer mulai dari nol (tukar poin)', function () {
+    $user = rewardCustomer(300);
+    $voucher = rewardVoucher(['per_user_limit' => 1]);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")->assertCreated();
+
+    // Masih nonaktif lalu dihidupkan lagi: periode baru
+    $this->travel(1)->minutes();
+    $voucher->update(['is_active' => false]);
+    $this->travel(1)->minutes();
+    $voucher->update(['is_active' => true]);
+    $this->travel(1)->minutes();
+
+    $this->actingAs($user, 'sanctum')->getJson('/api/customer/vouchers')
+        ->assertJsonPath('data.0.limit_reached', false);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")->assertCreated();
+
+    // Batas tetap berlaku di dalam periode baru
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VOUCHER_LIMIT_REACHED');
+});
+
+it('mengubah voucher tanpa menghidupkannya lagi tidak mereset jatah per customer', function () {
+    $user = rewardCustomer(300);
+    $voucher = rewardVoucher(['per_user_limit' => 1]);
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")->assertCreated();
+
+    $this->travel(1)->minutes();
+    $voucher->update(['name' => 'Gratis Ongkir Baru']);
+
+    expect($voucher->fresh()->period_started_at)->toBeNull();
+
+    $this->actingAs($user, 'sanctum')->postJson("/api/customer/vouchers/{$voucher->voucher_id}/redeem")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VOUCHER_LIMIT_REACHED');
+});

@@ -34,11 +34,17 @@ class Voucher extends Model
         'ends_at',
         'is_active',
         'points_cost',
+        'period_started_at',
     ];
 
     protected static function booted(): void
     {
         static::updating(function (Voucher $voucher) {
+            // Dihidupkan lagi oleh admin = periode baru: jatah per customer mulai dari nol
+            if ($voucher->isDirty('is_active') && $voucher->is_active) {
+                $voucher->period_started_at = now();
+            }
+
             if ($voucher->isDirty('ends_at') && $voucher->getOriginal('ends_at')->isFuture()) {
                 $voucher->userVouchers()
                     ->whereNull('used_at')
@@ -60,6 +66,7 @@ class Voucher extends Model
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
             'points_cost' => 'integer',
+            'period_started_at' => 'datetime',
         ];
     }
 
