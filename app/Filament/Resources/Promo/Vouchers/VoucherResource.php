@@ -146,7 +146,8 @@ class VoucherResource extends Resource
 
             Grid::make(2)->schema([
                 DateTimePicker::make('starts_at')
-                    ->label('Mulai')
+                    ->label('Mulai (WIB)')
+                    ->timezone(config('poin.timezone'))
                     ->required()
                     ->seconds(false)
                     ->native(false)
@@ -154,7 +155,8 @@ class VoucherResource extends Resource
                     ->default(now()),
 
                 DateTimePicker::make('ends_at')
-                    ->label('Berakhir')
+                    ->label('Berakhir (WIB)')
+                    ->timezone(config('poin.timezone'))
                     ->required()
                     ->seconds(false)
                     ->native(false)
@@ -214,8 +216,8 @@ class VoucherResource extends Resource
                         : $record->terpakai_count . ' / ' . ($record->quota ?? '∞')),
                 TextColumn::make('periode')
                     ->label('Periode')
-                    ->state(fn(Voucher $record) => $record->starts_at->format('d/m/Y H:i')
-                        . ' - ' . $record->ends_at->format('d/m/Y H:i'))
+                    ->state(fn(Voucher $record) => $record->starts_at->timezone(config('poin.timezone'))->format('d/m/Y H:i')
+                        . ' - ' . $record->ends_at->timezone(config('poin.timezone'))->format('d/m/Y H:i'))
                     ->sortable(query: fn(Builder $query, string $direction) => $query->orderBy('starts_at', $direction)),
                 TextColumn::make('status')
                     ->label('Status')
