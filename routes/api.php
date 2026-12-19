@@ -14,7 +14,17 @@ use App\Http\Controllers\Api\Catalog\ProductReviewController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
+use App\Http\Controllers\Api\Driver\DocumentController;
+use App\Http\Controllers\Api\Driver\IncomeController;
 use App\Http\Controllers\Api\Driver\LocationController;
+use App\Http\Controllers\Api\Driver\MasterController;
+use App\Http\Controllers\Api\Driver\MediaController;
+use App\Http\Controllers\Api\Driver\OrderBatchController;
+use App\Http\Controllers\Api\Driver\ProfileController;
+use App\Http\Controllers\Api\Driver\RegistrationController;
+use App\Http\Controllers\Api\Driver\SopController;
+use App\Http\Controllers\Api\Driver\StatusController;
+use App\Http\Controllers\Api\Driver\WalletController;
 use App\Http\Controllers\Api\Location\LocationCheckController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -84,33 +94,102 @@ Route::prefix('customer')->group(function () {
     });
 });
 
-// ============================ Driver routes ============================
-Route::prefix('driver')->group(function () {
-    Route::post('/register', [DriverAuthController::class, 'register']);
-    Route::post('/login', [DriverAuthController::class, 'login']);
-
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/me', [DriverAuthController::class, 'me']);
-        Route::post('/logout', [DriverAuthController::class, 'logout']);
-
-        Route::middleware(['driver.approved', 'cegah.ganda:3'])->group(function () {
-            Route::patch('/availability', [AvailabilityController::class, 'update']);
-            Route::put('/location', [LocationController::class, 'update'])->withoutMiddleware('cegah.ganda');
-
-            Route::get('/deliveries/current', [DeliveryController::class, 'current']);
-            Route::get('/deliveries/history', [DeliveryController::class, 'history']);
-            Route::post('/deliveries/{delivery}/start', [DeliveryController::class, 'start']);
-
-            Route::post('/delivery-orders/{deliveryOrder}/accept', [DeliveryOrderController::class, 'accept']);
-            Route::post('/delivery-orders/{deliveryOrder}/reject', [DeliveryOrderController::class, 'reject']);
-            Route::post('/delivery-orders/{deliveryOrder}/complete', [DeliveryOrderController::class, 'complete']);
-        });
-    });
-});
+// ============================ Driver routes (Legacy - Disabled) ============================
+// Route::prefix('driver')->group(function () {
+//     Route::post('/register', [DriverAuthController::class, 'register']);
+//     Route::post('/login', [DriverAuthController::class, 'login']);
+//
+//     Route::middleware('auth:sanctum')->group(function () {
+//         Route::get('/me', [DriverAuthController::class, 'me']);
+//         Route::post('/documents', [DocumentController::class, 'update']);
+//         Route::post('/logout', [DriverAuthController::class, 'logout']);
+//
+//         Route::middleware(['driver.approved', 'cegah.ganda:3'])->group(function () {
+//             Route::patch('/availability', [AvailabilityController::class, 'update']);
+//             Route::put('/location', [LocationController::class, 'update'])->withoutMiddleware('cegah.ganda');
+//
+//             Route::get('/deliveries/current', [DeliveryController::class, 'current']);
+//             Route::get('/deliveries/history', [DeliveryController::class, 'history']);
+//             Route::post('/deliveries/{delivery}/start', [DeliveryController::class, 'start']);
+//
+//             Route::post('/delivery-orders/{deliveryOrder}/accept', [DeliveryOrderController::class, 'accept']);
+//             Route::post('/delivery-orders/{deliveryOrder}/reject', [DeliveryOrderController::class, 'reject']);
+//             Route::post('/delivery-orders/{deliveryOrder}/complete', [DeliveryOrderController::class, 'complete']);
+//         });
+//     });
+// });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/drivers', [DriverVerificationController::class, 'index']);
     Route::get('/drivers/{driverProfile}', [DriverVerificationController::class, 'show']);
     Route::post('/drivers/{driverProfile}/approve', [DriverVerificationController::class, 'approve']);
     Route::post('/drivers/{driverProfile}/reject', [DriverVerificationController::class, 'reject']);
+});
+
+// ============================ Mobile V1 routes ============================
+
+Route::prefix('v1')->group(function () {
+    Route::post('/media/upload', [MediaController::class, 'upload']);
+
+    Route::prefix('master')->group(function () {
+        Route::get('/regions', [MasterController::class, 'regions']);
+        Route::get('/vehicle-config', [MasterController::class, 'vehicleConfig']);
+    });
+
+    Route::prefix('auth')->group(function () {
+        Route::post('/otp/request', [DriverAuthController::class, 'requestOtp']);
+        Route::post('/otp/verify', [DriverAuthController::class, 'verifyOtp']);
+        Route::post('/refresh', [DriverAuthController::class, 'refresh']);
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/pin', [DriverAuthController::class, 'savePin']);
+            Route::post('/logout', [DriverAuthController::class, 'logoutMobile']);
+        });
+    });
+
+    Route::post('/driver/registration', [RegistrationController::class, 'store']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::prefix('driver')->group(function () {
+            Route::get('/registration/status', [RegistrationController::class, 'status']);
+            Route::post('/registration/revision', [RegistrationController::class, 'revision']);
+
+            Route::get('/sop', [SopController::class, 'index']);
+            Route::post('/sop/acknowledge', [SopController::class, 'acknowledge']);
+
+            Route::get('/profile', [ProfileController::class, 'show']);
+            Route::patch('/profile', [ProfileController::class, 'update']);
+
+            Route::middleware('driver.approved')->group(function () {
+                Route::patch('/status', [StatusController::class, 'updateStatus']);
+                Route::post('/location', [StatusController::class, 'updateLocation']);
+
+                Route::get('/income/summary', [IncomeController::class, 'summary']);
+                Route::get('/income/history', [IncomeController::class, 'history']);
+                Route::get('/income/history/{id}', [IncomeController::class, 'show']);
+                Route::get('/orders/history', [IncomeController::class, 'orderHistory']);
+
+                Route::get('/wallet', [WalletController::class, 'show']);
+                Route::get('/wallet/transactions', [WalletController::class, 'transactions']);
+                Route::post('/wallet/topup', [WalletController::class, 'topup']);
+                Route::get('/wallet/topup/{txId}/status', [WalletController::class, 'topupStatus']);
+                Route::post('/wallet/bank-lookup', [WalletController::class, 'bankLookup']);
+                Route::post('/wallet/transfer', [WalletController::class, 'transfer']);
+
+                Route::patch('/preferences', [ProfileController::class, 'updatePreferences']);
+                Route::patch('/vehicle', [ProfileController::class, 'updateVehicle']);
+                Route::post('/profile/sim-update', [ProfileController::class, 'requestSimUpdate']);
+                Route::post('/profile/vehicle-year-update', [ProfileController::class, 'requestVehicleYearUpdate']);
+            });
+        });
+
+        Route::middleware('driver.approved')->prefix('orders')->group(function () {
+            Route::get('/active', [OrderBatchController::class, 'active']);
+            Route::post('/batches/{batchId}/accept', [OrderBatchController::class, 'accept']);
+            Route::post('/batches/{batchId}/reject', [OrderBatchController::class, 'reject']);
+            Route::post('/{orderId}/pickup-proof', [OrderBatchController::class, 'pickupProof']);
+            Route::patch('/batches/{batchId}/delivering', [OrderBatchController::class, 'delivering']);
+            Route::post('/{orderId}/complete', [OrderBatchController::class, 'complete']);
+        });
+    });
 });

@@ -24,7 +24,7 @@ function e2eFakePng(string $name): UploadedFile
 }
 
 it('end-to-end: daftar -> approve -> online -> dapat order -> terima -> mulai -> selesai', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     // 1. Daftar driver
     $registerResponse = $this->postJson('/api/driver/register', [

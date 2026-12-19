@@ -17,15 +17,16 @@ class DriverDocumentResource extends JsonResource
     public function toArray(Request $request): array
     {
         /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
+        $expiresAt = now()->addMinutes(15);
 
         return [
             'driver_document_id' => $this->driver_document_id,
             'nik' => $this->nik,
-            'ktp_photo_url' => $this->ktp_photo ? $disk->url($this->ktp_photo) : null,
-            'selfie_photo_url' => $this->selfie_photo ? $disk->url($this->selfie_photo) : null,
+            'ktp_photo_url' => $this->ktp_photo ? $disk->temporaryUrl($this->ktp_photo, $expiresAt) : null,
+            'selfie_photo_url' => $this->selfie_photo ? $disk->temporaryUrl($this->selfie_photo, $expiresAt) : null,
             'sim_number' => $this->sim_number,
-            'sim_photo_url' => $this->sim_photo ? $disk->url($this->sim_photo) : null,
+            'sim_photo_url' => $this->sim_photo ? $disk->temporaryUrl($this->sim_photo, $expiresAt) : null,
             'sim_expired_at' => $this->sim_expired_at?->toDateString(),
         ];
     }

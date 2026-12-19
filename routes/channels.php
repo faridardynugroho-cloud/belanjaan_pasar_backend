@@ -5,6 +5,10 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
+Broadcast::channel('driver-orders.{driverUserId}', function (User $user, int $driverUserId): bool {
+    return $user->isAdmin() || (int) $user->user_id === $driverUserId;
+});
+
 // TODO(confirm): Otorisasi channel lokasi realtime driver (default: admin, driver sendiri, atau customer dengan order on_the_way)
 Broadcast::channel('driver-location.{driverUserId}', function (User $user, int $driverUserId): bool {
     if ($user->isAdmin() || (int) $user->user_id === $driverUserId) {

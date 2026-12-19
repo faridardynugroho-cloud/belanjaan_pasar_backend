@@ -35,13 +35,24 @@ class DriverProfile extends Model
         'rejection_reason',
         'reviewed_at',
         'reviewed_by',
+        'bank_account',
+        'bank_name',
+        'operational_region',
+        'agreed_to_terms',
+        'sop_acknowledged_at',
+        'auto_accept',
+        'tax_expired_at',
     ];
 
     protected function casts(): array
     {
         return [
             'is_available' => 'boolean',
+            'agreed_to_terms' => 'boolean',
+            'auto_accept' => 'boolean',
             'reviewed_at' => 'datetime',
+            'sop_acknowledged_at' => 'datetime',
+            'tax_expired_at' => 'date',
             'rating_avg' => 'decimal:2',
             'rating_count' => 'integer',
         ];
@@ -97,6 +108,16 @@ class DriverProfile extends Model
     public function documentChecks(): HasMany
     {
         return $this->hasMany(DriverDocumentCheck::class, 'driver_profile_id', 'driver_profile_id');
+    }
+
+    public function wallet(): HasOne
+    {
+        return $this->hasOne(DriverWallet::class, 'driver_profile_id', 'driver_profile_id');
+    }
+
+    public function documentUpdateRequests(): HasMany
+    {
+        return $this->hasMany(DriverDocumentUpdateRequest::class, 'driver_profile_id', 'driver_profile_id');
     }
 
     public function deliveries(): HasMany

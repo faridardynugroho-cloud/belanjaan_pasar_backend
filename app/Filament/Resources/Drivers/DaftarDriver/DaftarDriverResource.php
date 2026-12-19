@@ -370,8 +370,8 @@ class DaftarDriverResource extends Resource
                     TextEntry::make('vehicle.vehicle_plate')->label('Plat nomor')->placeholder('-'),
                     TextEntry::make('vehicle.vehicle_color')->label('Warna')->placeholder('-'),
                     TextEntry::make('vehicle.production_year')->label('Tahun produksi')->placeholder('-'),
-                    ImageEntry::make('vehicle.vehicle_photo')->label('Foto kendaraan')->disk('public')->height(160),
-                    ImageEntry::make('vehicle.stnk_photo')->label('Foto STNK')->disk('public')->height(160),
+                    ImageEntry::make('vehicle.vehicle_photo')->label('Foto kendaraan')->disk('local')->visibility('private')->height(160),
+                    ImageEntry::make('vehicle.stnk_photo')->label('Foto STNK')->disk('local')->visibility('private')->height(160),
                 ]),
 
             Section::make('Dokumen')
@@ -385,9 +385,9 @@ class DaftarDriverResource extends Resource
                         ->placeholder('-')
                         ->color(fn (DriverProfile $record) => $record->document?->sim_expired_at?->isPast() ? 'danger' : null)
                         ->helperText(fn (DriverProfile $record) => $record->document?->sim_expired_at?->isPast() ? 'SIM sudah kedaluwarsa' : null),
-                    ImageEntry::make('document.ktp_photo')->label('Foto KTP')->disk('public')->height(160),
-                    ImageEntry::make('document.selfie_photo')->label('Foto selfie')->disk('public')->height(160),
-                    ImageEntry::make('document.sim_photo')->label('Foto SIM')->disk('public')->height(160),
+                    ImageEntry::make('document.ktp_photo')->label('Foto KTP')->disk('local')->visibility('private')->height(160),
+                    ImageEntry::make('document.selfie_photo')->label('Foto selfie')->disk('local')->visibility('private')->height(160),
+                    ImageEntry::make('document.sim_photo')->label('Foto SIM')->disk('local')->visibility('private')->height(160),
                 ]),
         ]);
     }

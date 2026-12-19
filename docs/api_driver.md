@@ -1,6 +1,6 @@
 # Dokumentasi API Driver — BelanjaanPasar
 
-> **Base URL**: `/api`
+> **Base URL**: `/api` (untuk aplikasi mobile **BelanjaanDriver** gunakan `/api/v1` — lihat [Bagian 12](#12-api-mobile-v1-apiv1--integrasi-belanjaandriver))
 > **Auth**: Laravel Sanctum — sertakan header `Authorization: Bearer {token}` pada setiap request yang memerlukan autentikasi.
 > **Content-Type**: `application/json` (kecuali endpoint upload foto yang menggunakan `multipart/form-data`)
 > **Format response error**: `{"error_code": "...", "message": "..."}`
@@ -20,6 +20,7 @@
 9. [Realtime WebSocket](#9-realtime-websocket)
 10. [Referensi Error Code](#10-referensi-error-code)
 11. [Panduan Penggunaan & Pengujian Postman](#11-panduan-penggunaan--pengujian-postman)
+12. [API Mobile V1 (`/api/v1/*`) — Integrasi BelanjaanDriver](#12-api-mobile-v1-apiv1--integrasi-belanjaandriver)
 
 ---
 
@@ -27,8 +28,8 @@
 
 ```
 [Daftar] → [Admin Approve] → [Online / Kirim Lokasi] → [Dapat Order (Dispatch Otomatis)]
-                                                                      ↓
-                                                        [Terima / Tolak Order]
+   │              ▲                                                   ↓
+   └→ [Revisi] → [Update Dokumen]                       [Terima / Tolak Order]
                                                                       ↓ (terima)
                                                         [Mulai Pengantaran]
                                                                       ↓
@@ -124,39 +125,12 @@ Mendaftarkan akun driver baru. Data dikirim sebagai **`multipart/form-data`**.
       "gender": "male",
       "birth_date": "1994-03-10",
       "role": "driver"
-    },
-    "document": {
-      "driver_document_id": 1,
-      "nik": "3174010101940001",
-      "ktp_photo_url": "/storage/driver-documents/ktp/xxxx.png",
-      "selfie_photo_url": "/storage/driver-documents/selfie/xxxx.png",
-      "sim_number": "940312345678",
-      "sim_photo_url": "/storage/driver-documents/sim/xxxx.png",
-      "sim_expired_at": "2028-11-25"
-    },
-    "vehicle": {
-      "driver_vehicle_id": 1,
-      "vehicle_type": "Motor",
-      "vehicle_brand": "Yamaha",
-      "vehicle_model": "NMAX",
-      "vehicle_plate": "B 9001 XYZ",
-      "vehicle_color": "Putih",
-      "production_year": 2023,
-      "vehicle_photo_url": "/storage/driver-vehicles/vehicle/xxxx.png",
-      "stnk_photo_url": "/storage/driver-vehicles/stnk/xxxx.png"
-    },
-    "document_checks": [
-      {"item": "ktp",     "status": "pending", "note": null, "checked_at": null},
-      {"item": "selfie",  "status": "pending", "note": null, "checked_at": null},
-      {"item": "sim",     "status": "pending", "note": null, "checked_at": null},
-      {"item": "vehicle", "status": "pending", "note": null, "checked_at": null},
-      {"item": "stnk",    "status": "pending", "note": null, "checked_at": null}
-    ]
+    }
   }
 }
 ```
 
-> ⚠️ **Simpan `token`** untuk request selanjutnya. Setelah daftar, `approval_status = pending` — driver belum bisa mengakses endpoint operasional sampai admin menyetujui.
+> ⚠️ **Simpan `token`** untuk request selanjutnya. Setelah daftar, `approval_status = pending` — driver belum bisa mengakses endpoint operasional sampai admin menyetujui. Field `document`, `vehicle`, dan `document_checks` tidak disertakan pada response `register` maupun `login` (gunakan `GET /api/driver/me` jika membutuhkan detail dokumen/kendaraan).
 
 ---
 
@@ -180,7 +154,26 @@ Login driver yang sudah terdaftar.
 {
   "message": "Login successful",
   "token": "2|AbCdEfGhIjKlMnOpQrStUvWxYz...",
-  "driver": { ... }
+  "driver": {
+    "driver_profile_id": 1,
+    "user_id": 1,
+    "domicile_address": "Jl. Pasar Minggu No. 5",
+    "is_available": false,
+    "approval_status": "pending",
+    "rejection_reason": null,
+    "reviewed_at": null,
+    "rating_avg": 0,
+    "rating_count": 0,
+    "user": {
+      "user_id": 1,
+      "name": "Andi Driver",
+      "email": "andi@example.com",
+      "phone": "081399990001",
+      "gender": "male",
+      "birth_date": "1994-03-10",
+      "role": "driver"
+    }
+  }
 }
 ```
 
@@ -216,7 +209,7 @@ Mencabut token aktif driver.
 
 **Header**: `Authorization: Bearer {token}`
 
-Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending` atau `rejected`** sekalipun (tidak memerlukan approved).
+Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending`, `revision`, atau `rejected`** sekalipun (tidak memerlukan approved).
 
 **Response `200 OK`:**
 
@@ -256,6 +249,85 @@ Mengambil profil lengkap driver. **Dapat diakses driver dengan status `pending` 
 **Nilai `document_checks[].item`:** `ktp` · `selfie` · `sim` · `vehicle` · `stnk`
 
 **Nilai `document_checks[].status`:** `pending` · `valid` · `invalid`
+
+---
+
+### `POST /api/driver/documents`
+
+**Header**: `Authorization: Bearer {token}`
+
+Memperbarui dokumen atau data pendaftaran driver yang berstatus **`revision`**, lalu mengajukannya ulang ke status **`pending`** untuk diperiksa kembali oleh admin. Data dikirim sebagai **`multipart/form-data`**.
+
+**Aturan:**
+- Hanya dapat diakses oleh driver dengan `approval_status = revision`.
+- Semua field bersifat opsional (`sometimes`), namun **minimal satu field/file** harus dikirim.
+- Setiap item pada `document_checks` yang berstatus `invalid` **wajib** diperbarui (unggah foto baru atau perbarui data terkait item tersebut: `ktp`, `selfie`, `sim`, `vehicle`, `stnk`).
+- Foto lama yang diganti akan otomatis dihapus dari storage.
+- Setelah berhasil:
+  - `approval_status` berubah dari `revision` kembali menjadi `pending`.
+  - Item `document_checks` yang sebelumnya `invalid` direset ke `pending` (`note` dan `checked_at` menjadi `null`).
+  - Item `document_checks` yang sudah `valid` tetap `valid`.
+
+**Request Body (semua opsional, kirim yang perlu diperbaiki):**
+
+| Field | Tipe | Validasi |
+|---|---|---|
+| `domicile_address` | string | Maks 1000 karakter |
+| `nik` | string | Tepat **16 digit**, unik (mengabaikan data milik driver ini sendiri) |
+| `ktp_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `selfie_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `sim_type` | string | Harus `C` |
+| `sim_number` | string | Maks 20 karakter |
+| `sim_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `sim_expired_at` | date | Format `YYYY-MM-DD`, harus **setelah** hari ini |
+| `vehicle_type` | string | Maks 50 karakter |
+| `vehicle_brand` | string | Maks 50 karakter |
+| `vehicle_model` | string | Maks 50 karakter |
+| `vehicle_plate` | string | Maks 20 karakter, unik (mengabaikan milik sendiri), otomatis diubah ke **uppercase** |
+| `vehicle_color` | string | Maks 30 karakter |
+| `production_year` | integer | Min 1990, maks tahun depan |
+| `vehicle_photo` | file | jpg/jpeg/png, maks **2 MB** |
+| `stnk_photo` | file | jpg/jpeg/png, maks **2 MB** |
+
+**Response `200 OK`:**
+
+```json
+{
+  "message": "Driver documents updated and resubmitted for verification",
+  "driver": {
+    "driver_profile_id": 1,
+    "approval_status": "pending",
+    "rejection_reason": null,
+    "document": { ... },
+    "vehicle": { ... },
+    "document_checks": [
+      {"item": "ktp",     "status": "valid",   "note": null, "checked_at": "2026-11-25T..."},
+      {"item": "selfie",  "status": "pending", "note": null, "checked_at": null},
+      {"item": "sim",     "status": "pending", "note": null, "checked_at": null},
+      {"item": "vehicle", "status": "pending", "note": null, "checked_at": null},
+      {"item": "stnk",    "status": "pending", "note": null, "checked_at": null}
+    ]
+  }
+}
+```
+
+**Error `422`** jika status driver bukan `revision`:
+```json
+{
+  "error_code": "INVALID_STATUS",
+  "message": "Hanya pendaftaran dengan status revision yang dapat memperbarui dokumen."
+}
+```
+
+**Error `422`** jika dokumen `invalid` belum diperbarui atau payload kosong:
+```json
+{
+  "message": "The given data was invalid.",
+  "errors": {
+    "sim_photo": ["Dokumen SIM ditandai tidak valid dan wajib diperbarui."]
+  }
+}
+```
 
 ---
 
@@ -981,3 +1053,173 @@ Gunakan pengujian berikut untuk memverifikasi proteksi aturan bisnis:
 | **Start Tanpa Order Accepted** | Panggil `POST /deliveries/:id/start` saat masih ada order berstatus `pending` | `422 Unprocessable` | `PENDING_ORDERS_EXIST` |
 | **Tolak Order Saat On The Way** | Panggil `POST /delivery-orders/:id/reject` saat pengantaran sudah dimulai | `422 Unprocessable` | `INVALID_STATUS` / `DELIVERY_ALREADY_STARTED` |
 | **Kelebihan Beban Kapasitas** | Tambah order ke-4 atau beban total > 50 kg | `422 Unprocessable` | `CAPACITY_EXCEEDED` / `WEIGHT_EXCEEDED` |
+
+---
+
+## 12. API Mobile V1 (`/api/v1/*`) — Integrasi BelanjaanDriver
+
+Endpoint `/api/v1/*` disediakan khusus untuk integrasi aplikasi mobile **BelanjaanDriver** (Expo / React Native) dan menggunakan format envelope standar.
+
+> **Base URL Mobile**: `/api/v1`  
+> **Auth**: `Authorization: Bearer {accessToken}` (Sanctum)  
+> **Format Nomor HP**: 9–12 digit diawali `8` tanpa `0` atau `+62` (contoh: `81234567890`) — input `08...` atau `+628...` otomatis dinormalisasi.  
+> **Format Tanggal Input**: `DD/MM/YYYY` (atau `YYYY-MM-DD`).  
+> **Format Timestamp Output**: ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`).
+
+### Format Response Standar V1
+
+**Sukses:**
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {}
+}
+```
+
+**Error:**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Pesan error utama",
+    "fields": {
+      "field": ["Detail error"]
+    }
+  }
+}
+```
+
+---
+
+### 12.1 Media & Master Data
+
+| Method | Endpoint | Auth | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/v1/media/upload` | ❌ | Upload `file` (jpg/jpeg/png, maks 5 MB) + `category` (`ktp`, `selfie`, `sim`, `stnk`, `vehicle`, `avatar`, `pickup_proof`, `handover_proof`). Mengembalikan `{ fileKey, url }`. |
+| `GET` | `/api/v1/master/regions` | ❌ | Daftar area operasional (`[{ id, name }]`). |
+| `GET` | `/api/v1/master/vehicle-config` | ❌ | `{ brands: [...], minVehicleYear: 2014 }`. |
+
+---
+
+### 12.2 Autentikasi OTP, Refresh Token & PIN
+
+| Method | Endpoint | Auth | Request Body | Response `data` |
+|---|---|---|---|---|
+| `POST` | `/api/v1/auth/otp/request` | ❌ | `{ "email": "budi@example.com" }` | `{ sentTo, resendAfterSeconds, expiresInSeconds }` *(OTP 6 digit disimpan di Cache 10 menit & dikirim via email/Brevo)* |
+| `POST` | `/api/v1/auth/otp/verify` | ❌ | `{ "email": "budi@example.com", "code": "123456" }` | `{ accessToken, refreshToken, hasAccountPin, registrationStatus, sopAcknowledged }` |
+| `POST` | `/api/v1/auth/refresh` | ❌ | `{ "refreshToken": "..." }` | `{ accessToken, refreshToken }` |
+| `POST` | `/api/v1/auth/pin` | ✅ | `{ "pin": "123456", "transferPin": "1234" }` *(transferPin opsional)* | `{ pinSet: true }` |
+| `POST` | `/api/v1/auth/logout` | ✅ | — | `null` (memaksa driver offline & mencabut token) |
+
+> Error OTP: `OTP_COOLDOWN` (`429`), `INVALID_OTP` (`422` — kode salah, kedaluwarsa, atau melebihi 5x percobaan). Error refresh token: `INVALID_REFRESH_TOKEN` (`401`).
+
+---
+
+### 12.3 Registrasi 4 Langkah, Status Review, Revisi & SOP
+
+| Method | Endpoint | Auth | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/v1/driver/registration` | ✅ | Submit JSON 4 bagian (`personal`, `identity`, `sim`, `vehicle`). Mengembalikan `201`: `{ registrationId, reviewStatus, submittedAt }`. |
+| `GET` | `/api/v1/driver/registration/status` | ✅ | Mengembalikan `reviewStatus` (`pending` / `approved` / `rejected`), `driverId`, `reviewItems`, `rejectedDocs`, `adminNote`, `submittedAt`, `approvedAt`, `rejectedAt`. |
+| `POST` | `/api/v1/driver/registration/revision` | ✅ | Submit perbaikan dokumen (`simPhotoUrl`, `simNumber`, `simExpiry`, `stnkPhotoUrl`, `plate`, `taxExpiry`, dll). Mengembalikan `{ revisionTicket, revisionSubmittedAt, reviewStatus }`. |
+| `GET` | `/api/v1/driver/sop` | ✅ | Mengembalikan 4 item SOP wajib (`id`, `title`, `points`, `tone`). |
+| `POST` | `/api/v1/driver/sop/acknowledge` | ✅ | Body `{ "agreed": true }`. Mengembalikan `{ sopAcknowledged: true, acknowledgedAt }`. |
+
+**Contoh Request Body `POST /api/v1/driver/registration`:**
+```json
+{
+  "personal": {
+    "fullName": "Budi Santoso",
+    "email": "budi@example.com",
+    "phone": "81234567890",
+    "bankAccount": "5410982312",
+    "gender": "male",
+    "birthDate": "08/12/1994",
+    "address": "Jl. Alfa Indah Raya No. 10, Kembangan",
+    "region": "Pasar Alfa Indah, Kembangan & Sekitarnya",
+    "agreedToTerms": true
+  },
+  "identity": {
+    "nik": "3173080812940001",
+    "ktpUrl": "https://api.belanjaanpasar.id/storage/driver-docs/ktp/...",
+    "selfieUrl": "https://api.belanjaanpasar.id/storage/driver-docs/selfie/..."
+  },
+  "sim": {
+    "simNumber": "123456789012",
+    "simExpiry": "31/12/2027",
+    "simPhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/sim/..."
+  },
+  "vehicle": {
+    "brand": "Honda",
+    "model": "Vario 160 CBS",
+    "plate": "B 4821 TZF",
+    "color": "Hitam",
+    "year": "2022",
+    "vehiclePhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/vehicle/...",
+    "stnkPhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/stnk/..."
+  }
+}
+```
+
+---
+
+### 12.4 Status Shift, Lokasi & Alur Batch Pesanan
+
+*(Semua endpoint di bawah ini memerlukan status driver `approved`)*
+
+| Method | Endpoint | Request Body / Params | Response `data` |
+|---|---|---|---|
+| `PATCH` | `/api/v1/driver/status` | `{ isOnline, latitude?, longitude? }` | `{ isOnline, updatedAt }` |
+| `POST` | `/api/v1/driver/location` | `{ latitude, longitude, heading?, speed?, timestamp? }` | `{ latitude, longitude, recordedAt }` (broadcasts `DriverLocationUpdated`) |
+| `GET` | `/api/v1/orders/active` | — | Batch aktif `{ batchId, deliveryId, status, responseWindowSeconds, orders, proofs, completedIds }` atau `null` |
+| `POST` | `/api/v1/orders/batches/{batchId}/accept` | `{ orderIds?: [...] }` | Batch dengan `status: "accepted"`. Error `409`: `ORDER_ALREADY_TAKEN`. |
+| `POST` | `/api/v1/orders/batches/{batchId}/reject` | `{ reason?: "rejected" \| "expired" }` | `null` (otomatis trigger re-dispatch). |
+| `POST` | `/api/v1/orders/{orderId}/pickup-proof` | `{ proofUrl, takenAt? }` | `{ orderId, status: "picked_up" }` |
+| `PATCH` | `/api/v1/orders/batches/{batchId}/delivering` | `{ orderIds?: [...] }` | `{ status: "delivering" }` |
+| `POST` | `/api/v1/orders/{orderId}/complete` | `{ handoverProofUrl, sopConfirmed: true, completedAt? }` | `{ orderId, status: "completed", commissionEarned, walletBalance, dailyProgress }` |
+
+**Realtime Order Masuk (WebSocket / Laravel Reverb):**
+- **Channel:** `private-driver-orders.{driverUserId}`
+- **Event:** `order:incoming_batch`
+- **Payload:** `{ batchId, deliveryId, status, responseWindowSeconds, orders: [...], proofs, completedIds }`
+
+---
+
+### 12.5 Pendapatan & Riwayat Pesanan
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/v1/driver/income/summary` | Ringkasan hari ini: `{ dateLabel, total, shipping, incentive }`. |
+| `GET` | `/api/v1/driver/income/history?period=daily\|weekly` | Daftar ringkasan per hari/minggu (`id`, `dateLabel`, `orderCount`, `amount`, `shipping`, `incentive`). |
+| `GET` | `/api/v1/driver/income/history/{id}` | Detail `{ summary, orders: [{ id, orderCode, customerName, total, completedAt }] }`. |
+| `GET` | `/api/v1/driver/orders/history?page=1&limit=20` | Daftar pesanan selesai driver. |
+
+---
+
+### 12.6 Dompet Driver (Wallet, Top Up & Transfer Bank)
+
+| Method | Endpoint | Request / Params | Response `data` |
+|---|---|---|---|
+| `GET` | `/api/v1/driver/wallet` | — | `{ balance, mainAccount, ownerName }` |
+| `GET` | `/api/v1/driver/wallet/transactions?filter=all\|in\|out` | Query `filter` | List `[{ id, title, createdAt, amount, kind, status }]` |
+| `POST` | `/api/v1/driver/wallet/topup` | `{ amount >= 10000, method: "bca" \| "qris" }` | `201`: `{ txId, amount, method, vaNumber, qrisString, expiresAt }` |
+| `GET` | `/api/v1/driver/wallet/topup/{txId}/status` | — | `{ txId, status: "paid", paidAt, newBalance }` |
+| `POST` | `/api/v1/driver/wallet/bank-lookup` | `{ bankId: "bca"\|"bri"\|"mandiri"\|"bni", accountNumber }` | `{ ownerName }` |
+| `POST` | `/api/v1/driver/wallet/transfer` | `{ idempotencyKey, bankId, accountNumber, ownerName, amount, note?, pin }` | `{ txId, status: "success", amount, newBalance, createdAt }` |
+
+> Error Transfer: `INVALID_PIN` (`401`), `BELOW_MINIMUM_TRANSFER` (`400`), `INSUFFICIENT_BALANCE` (`400`).
+
+---
+
+### 12.7 Profil, Kendaraan & Pengajuan Pembaruan Dokumen
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/v1/driver/profile` | Profil lengkap (`driverId`, `name`, `phone`, `phoneActive`, `avatarUrl`, `autoAccept`, `vehicle`, `simStatus`, `vehicleYearPending`, `pendingSim`, `pendingVehicleYear`, `stats`). |
+| `PATCH` | `/api/v1/driver/profile` | Update `{ name?, phone?, avatarUrl? }`. |
+| `PATCH` | `/api/v1/driver/preferences` | Update `{ autoAccept: boolean }`. |
+| `PATCH` | `/api/v1/driver/vehicle` | Update langsung `{ brand?, model?, plate?, color? }`. |
+| `POST` | `/api/v1/driver/profile/sim-update` | Pengajuan update SIM (`{ simNumber, simExpiry, simPhotoUrl }`), mengembalikan `202`: `{ ticket, submittedAt, status: "pending" }`. |
+| `POST` | `/api/v1/driver/profile/vehicle-year-update` | Pengajuan update tahun & STNK (`{ year, stnkPhotoUrl }`), mengembalikan `202`: `{ ticket, submittedAt, status: "pending" }`. |

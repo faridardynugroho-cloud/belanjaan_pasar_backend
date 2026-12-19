@@ -11,37 +11,46 @@ use App\Http\Resources\DriverProfileResource;
 use App\Models\DriverDocument;
 use App\Models\DriverProfile;
 use App\Models\DriverVehicle;
+use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\DriverOtpService;
 use App\Services\DriverVerificationService;
+use App\Support\ApiV1;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class AuthController extends Controller
 {
+    private const REFRESH_TTL_DAYS = 30;
+
+    public function __construct(
+        private readonly DriverOtpService $driverOtp,
+    ) {}
     public function register(RegisterRequest $request): JsonResponse
     {
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
         $storedPaths = [];
 
         try {
-            $ktpPath = $request->file('ktp_photo')->store('driver-documents/ktp', 'public');
+            $ktpPath = $request->file('ktp_photo')->store('driver-documents/ktp', 'local');
             $storedPaths[] = $ktpPath;
 
-            $selfiePath = $request->file('selfie_photo')->store('driver-documents/selfie', 'public');
+            $selfiePath = $request->file('selfie_photo')->store('driver-documents/selfie', 'local');
             $storedPaths[] = $selfiePath;
 
-            $simPath = $request->file('sim_photo')->store('driver-documents/sim', 'public');
+            $simPath = $request->file('sim_photo')->store('driver-documents/sim', 'local');
             $storedPaths[] = $simPath;
 
-            $vehiclePath = $request->file('vehicle_photo')->store('driver-vehicles/vehicle', 'public');
+            $vehiclePath = $request->file('vehicle_photo')->store('driver-vehicles/vehicle', 'local');
             $storedPaths[] = $vehiclePath;
 
-            $stnkPath = $request->file('stnk_photo')->store('driver-vehicles/stnk', 'public');
+            $stnkPath = $request->file('stnk_photo')->store('driver-vehicles/stnk', 'local');
             $storedPaths[] = $stnkPath;
 
             $result = DB::transaction(function () use (
@@ -95,7 +104,7 @@ class AuthController extends Controller
 
                 $token = $user->createToken($request->input('device_name', 'driver-app'))->plainTextToken;
 
-                $profile->load(['user', 'document', 'vehicle', 'documentChecks']);
+                $profile->load('user');
 
                 return [
                     'token' => $token,
@@ -136,7 +145,7 @@ class AuthController extends Controller
 
         $token = $user->createToken($request->input('device_name', 'driver-app'))->plainTextToken;
 
-        $profile = $user->driverProfile?->load(['user', 'document', 'vehicle', 'documentChecks']);
+        $profile = $user->driverProfile?->load('user');
 
         return response()->json([
             'message' => 'Login successful',
@@ -170,5 +179,163 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Logged out successfully',
         ]);
+    }
+
+    public function requestOtp(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $email = Str::lower(trim($request->string('email')->toString()));
+
+        if (! $this->driverOtp->send($email)) {
+            return ApiV1::error(
+                'OTP_COOLDOWN',
+                'Tunggu ' . DriverOtpService::RESEND_SECONDS . ' detik sebelum mengirim ulang OTP.',
+                429,
+            );
+        }
+
+        return ApiV1::ok([
+            'sentTo' => $email,
+            'resendAfterSeconds' => DriverOtpService::RESEND_SECONDS,
+            'expiresInSeconds' => DriverOtpService::TTL_MINUTES * 60,
+        ]);
+    }
+
+    public function verifyOtp(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'code' => ['required', 'string', 'digits:' . DriverOtpService::LENGTH],
+        ]);
+
+        $email = Str::lower(trim($request->string('email')->toString()));
+        $code = $request->string('code')->toString();
+
+        if (! $this->driverOtp->verify($email, $code)) {
+            return ApiV1::error('INVALID_OTP', 'Kode OTP salah atau sudah kedaluwarsa.', 422);
+        }
+
+        $user = User::query()->where('email', $email)->first();
+
+        if ($user === null) {
+            $user = User::query()->create([
+                'name' => 'Driver ' . Str::before($email, '@'),
+                'email' => $email,
+                'role' => User::ROLE_DRIVER,
+            ]);
+        }
+
+        if (! $user->isDriver()) {
+            return ApiV1::error('FORBIDDEN', 'Akun ini bukan akun driver.', 403);
+        }
+
+        $tokens = $this->issueTokenPair($user);
+        $profile = $user->driverProfile;
+
+        $registrationStatus = 'unregistered';
+        if ($profile !== null) {
+            $registrationStatus = $profile->approval_status === ApprovalStatus::Revision->value
+                ? ApprovalStatus::Rejected->value
+                : $profile->approval_status;
+        }
+
+        return ApiV1::ok([
+            'accessToken' => $tokens['accessToken'],
+            'refreshToken' => $tokens['refreshToken'],
+            'hasAccountPin' => $user->account_pin !== null,
+            'registrationStatus' => $registrationStatus,
+            'sopAcknowledged' => $profile?->sop_acknowledged_at !== null,
+        ]);
+    }
+
+    public function refresh(Request $request): JsonResponse
+    {
+        $request->validate([
+            'refreshToken' => ['required', 'string'],
+        ]);
+
+        $hash = hash('sha256', $request->string('refreshToken')->toString());
+        $record = RefreshToken::query()
+            ->with('user')
+            ->where('token_hash', $hash)
+            ->whereNull('revoked_at')
+            ->first();
+
+        if ($record === null || $record->expires_at->isPast() || $record->user === null) {
+            return ApiV1::error('INVALID_REFRESH_TOKEN', 'Refresh token tidak valid atau kedaluwarsa.', 401);
+        }
+
+        $record->update(['revoked_at' => now()]);
+        $tokens = $this->issueTokenPair($record->user);
+
+        return ApiV1::ok($tokens);
+    }
+
+    public function savePin(Request $request): JsonResponse
+    {
+        $request->validate([
+            'pin' => ['required', 'string', 'digits:6'],
+            'transferPin' => ['nullable', 'string', 'digits:4'],
+        ]);
+
+        $user = $request->user();
+        $updates = [
+            'account_pin' => Hash::make($request->string('pin')->toString()),
+        ];
+
+        if ($request->filled('transferPin')) {
+            $updates['transfer_pin'] = Hash::make($request->string('transferPin')->toString());
+        } elseif ($user->transfer_pin === null) {
+            $updates['transfer_pin'] = Hash::make(substr($request->string('pin')->toString(), 0, 4));
+        }
+
+        $user->update($updates);
+
+        return ApiV1::ok([
+            'pinSet' => true,
+        ]);
+    }
+
+    public function logoutMobile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->driverProfile !== null) {
+            $user->driverProfile->update(['is_available' => false]);
+        }
+
+        $user->currentAccessToken()?->delete();
+
+        RefreshToken::query()
+            ->where('user_id', $user->user_id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        return ApiV1::ok(null);
+    }
+
+    /**
+     * @return array{accessToken: string, refreshToken: string}
+     */
+    private function issueTokenPair(User $user): array
+    {
+        $accessToken = $user->createToken('driver-mobile')->plainTextToken;
+        $plainRefresh = Str::random(64);
+
+        RefreshToken::query()->create([
+            'user_id' => $user->user_id,
+            'token_hash' => hash('sha256', $plainRefresh),
+            'expires_at' => now()->addDays(self::REFRESH_TTL_DAYS),
+        ]);
+
+        return [
+            'accessToken' => $accessToken,
+            'refreshToken' => $plainRefresh,
+        ];
     }
 }

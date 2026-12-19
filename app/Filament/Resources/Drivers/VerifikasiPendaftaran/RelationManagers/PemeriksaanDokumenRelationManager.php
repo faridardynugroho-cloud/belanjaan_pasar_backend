@@ -49,7 +49,8 @@ class PemeriksaanDokumenRelationManager extends RelationManager
                 ImageColumn::make('foto')
                     ->label('Pratinjau')
                     ->state(fn (DriverDocumentCheck $record) => $record->pathFoto())
-                    ->disk('public')
+                    ->disk('local')
+                    ->visibility('private')
                     ->imageHeight(90)
                     ->url(fn (DriverDocumentCheck $record) => $record->urlFoto(), shouldOpenInNewTab: true),
 

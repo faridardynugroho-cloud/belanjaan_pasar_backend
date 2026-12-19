@@ -63,9 +63,11 @@ class DeliveryOrder extends Model
         'started_at',
         'completed_at',
         'proof_photo',
-        'pickup_photo',
+        'pickup_proof_photo',
+        'picked_up_at',
         'received_by',
         'received_note',
+        'sop_confirmed',
     ];
 
     protected function casts(): array
@@ -76,6 +78,8 @@ class DeliveryOrder extends Model
             'rejected_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'picked_up_at' => 'datetime',
+            'sop_confirmed' => 'boolean',
         ];
     }
 

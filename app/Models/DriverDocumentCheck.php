@@ -98,9 +98,9 @@ class DriverDocumentCheck extends Model
         }
 
         /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
 
-        return $disk->url($path);
+        return $disk->temporaryUrl($path, now()->addMinutes(15));
     }
 
     /** Data teks yang perlu dicocokkan admin dengan fotonya. */
