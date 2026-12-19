@@ -4,35 +4,32 @@ namespace App\Http\Controllers\Api\Catalog;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Catalog\ProductIndexRequest;
-use App\Http\Resources\CatalogProductResource;
-use App\Models\Market;
+use App\Http\Resources\Marketplace\CatalogProductResource;
+use App\Services\CatalogMarketResolver;
 use App\Models\MarketProduct;
 use Illuminate\Http\JsonResponse;
 
 class ProductController extends Controller
 {
-    public function index(ProductIndexRequest $request): JsonResponse|CatalogProductResource|\Illuminate\Http\Resources\Json\AnonymousResourceCollection
+    public function index(ProductIndexRequest $request, CatalogMarketResolver $resolver): JsonResponse|CatalogProductResource|\Illuminate\Http\Resources\Json\AnonymousResourceCollection
     {
         $data = $request->validated();
 
-        $market = Market::query()
-            ->active()
-            ->nearestTo((float) $data['latitude'], (float) $data['longitude'])
-            ->first();
-
-        if (! $market) {
-            return response()->json([
-                'message' => 'Belum ada pasar aktif yang bisa melayani lokasi ini.',
-            ], 404);
-        }
+        // Pasar ditentukan MarketLocator: otomatis kalau satu, customer memilih kalau lebih dari satu.
+        $picked = $resolver->resolve(
+            (float) $data['latitude'],
+            (float) $data['longitude'],
+            isset($data['market_id']) ? (int) $data['market_id'] : null,
+        );
+        $market = $picked['market'];
 
         $products = MarketProduct::query()
             ->where('market_id', $market->market_id)
             ->available()
             ->whereHas('product', function ($q) use ($data) {
-                $q->whereHas('category', fn ($c) => $c->active())
-                    ->when($data['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
-                    ->when($data['search'] ?? null, fn ($q, $s) => $q->where('name', 'like', '%'.$s.'%'));
+                $q->whereHas('category', fn($c) => $c->active())
+                    ->when($data['category_id'] ?? null, fn($q, $id) => $q->where('category_id', $id))
+                    ->when($data['search'] ?? null, fn($q, $s) => $q->where('name', 'like', '%' . $s . '%'));
             })
             ->with(['product.category', 'market', 'activeDiscount'])
             ->orderBy('market_product_id')
@@ -40,11 +37,7 @@ class ProductController extends Controller
             ->withQueryString();
 
         return CatalogProductResource::collection($products)->additional([
-            'market' => [
-                'market_id' => $market->market_id,
-                'name' => $market->name,
-                'distance_km' => round((float) $market->distance_km, 2),
-            ],
+            'market' => $resolver->summary($picked),
         ]);
     }
 

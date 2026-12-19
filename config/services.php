@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'mapbox' => [
+        'token' => env('MAPBOX_TOKEN'),
+        'base_url' => env('MAPBOX_BASE_URL', 'https://api.mapbox.com'),
+        'timeout' => (int) env('MAPBOX_TIMEOUT', 5),
+    ],
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
 ];

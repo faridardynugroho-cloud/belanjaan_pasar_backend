@@ -27,12 +27,17 @@ class Order extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const FULFILLMENT_DELIVERY = 'delivery';
+
+    public const FULFILLMENT_PICKUP = 'pickup';
+
     protected $primaryKey = 'order_id';
 
     protected $fillable = [
         'user_id',
         'market_id',
         'shopping_request_id',
+        'fulfillment_type',
         'order_number',
         'recipient_name',
         'recipient_phone',
@@ -48,6 +53,8 @@ class Order extends Model
         'voucher_code',
         'voucher_discount',
         'delivery_discount',
+        'estimated_at',
+        'completed_at',
     ];
 
     protected function casts(): array
@@ -61,6 +68,8 @@ class Order extends Model
             'total_weight_grams' => 'integer',
             'voucher_discount' => 'decimal:2',
             'delivery_discount' => 'decimal:2',
+            'estimated_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 

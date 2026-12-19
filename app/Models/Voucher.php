@@ -33,7 +33,26 @@ class Voucher extends Model
         'starts_at',
         'ends_at',
         'is_active',
+        'points_cost',
+        'period_started_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (Voucher $voucher) {
+            // Dihidupkan lagi oleh admin = periode baru: jatah per customer mulai dari nol
+            if ($voucher->isDirty('is_active') && $voucher->is_active) {
+                $voucher->period_started_at = now();
+            }
+
+            if ($voucher->isDirty('ends_at') && $voucher->getOriginal('ends_at')->isFuture()) {
+                $voucher->userVouchers()
+                    ->whereNull('used_at')
+                    ->where('expires_at', '>=', now())
+                    ->update(['expires_at' => $voucher->ends_at]);
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -46,6 +65,8 @@ class Voucher extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
+            'points_cost' => 'integer',
+            'period_started_at' => 'datetime',
         ];
     }
 
@@ -54,10 +75,21 @@ class Voucher extends Model
         return $this->hasMany(VoucherUsage::class, 'voucher_id', 'voucher_id');
     }
 
+    public function userVouchers(): HasMany
+    {
+        return $this->hasMany(UserVoucher::class, 'voucher_id', 'voucher_id');
+    }
+
+    /** Voucher yang tampil di halaman "Tukar Poin". */
+    public function scopeBisaDitukar(Builder $query): Builder
+    {
+        return $query->berlaku()->whereNotNull('points_cost');
+    }
+
     /** Kode disimpan huruf besar tanpa spasi, jadi "hemat10" dan "HEMAT10" dianggap sama. */
     protected function code(): Attribute
     {
-        return Attribute::make(set: fn (string $value) => strtoupper(trim($value)));
+        return Attribute::make(set: fn(string $value) => strtoupper(trim($value)));
     }
 
     public function scopeBerlaku(Builder $query): Builder

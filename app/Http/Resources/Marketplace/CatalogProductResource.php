@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Resources;
+namespace App\Http\Resources\Marketplace;
 
 use App\Models\MarketProduct;
 use Illuminate\Filesystem\FilesystemAdapter;

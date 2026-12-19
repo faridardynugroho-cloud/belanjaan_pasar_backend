@@ -3,10 +3,11 @@
 use App\Exceptions\DeliveryRuleException;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureApprovedDriver;
-use Illuminate\Auth\AuthenticationException;
+use App\Http\Middleware\EnsureCustomer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Http\Middleware\CegahRequestGanda;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'driver.approved' => EnsureApprovedDriver::class,
             'admin' => EnsureAdmin::class,
+            'customer' => EnsureCustomer::class,
+            'cegah.ganda' => CegahRequestGanda::class,
         ]);
 
         $middleware->trustProxies(at: '*');

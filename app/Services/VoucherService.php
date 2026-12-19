@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherUsage;
+use App\Models\UserVoucher;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -37,13 +38,13 @@ class VoucherService
         ];
     }
 
-    /**
-     * Pasang voucher ke pesanan yang belum dibayar: catat pemakaian,
-     * isi snapshot di order, hitung ulang grand_total, dan sesuaikan tagihan pending.
-     */
-    public static function pasangKeOrder(Order $order, string $kode): VoucherUsage
+    public static function pasangKeOrder(Order $order, ?string $kode = null, ?int $userVoucherId = null): VoucherUsage
     {
-        return DB::transaction(function () use ($order, $kode) {
+        if ($kode === null && $userVoucherId === null) {
+            throw new DomainException('Pilih voucher atau isi kode voucher.');
+        }
+
+        return DB::transaction(function () use ($order, $kode, $userVoucherId) {
             $row = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
             if ($row->status !== Order::STATUS_PENDING_PAYMENT) {
@@ -54,12 +55,30 @@ class VoucherService
                 throw new DomainException('Pesanan ini sudah memakai voucher.');
             }
 
-            // Kunci baris voucher: semua pemakaian voucher yang sama jadi antre,
-            // jadi kuota terakhir dan batas per user tidak bisa diterobos bersamaan.
-            $voucher = Voucher::where('code', self::normalisasiKode($kode))->lockForUpdate()->first();
+            $milik = null;
 
-            if (! $voucher) {
-                throw new DomainException('Kode voucher tidak ditemukan.');
+            if ($userVoucherId !== null) {
+                // Voucher hasil tukar poin: harus milik user pesanan ini dan belum terpakai
+                $milik = UserVoucher::whereKey($userVoucherId)
+                    ->where('user_id', $row->user_id)
+                    ->whereNull('used_at')
+                    ->where('expires_at', '>=', now())
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $milik) {
+                    throw new DomainException('Voucher tidak ditemukan, sudah dipakai, atau kedaluwarsa.');
+                }
+
+                $voucher = Voucher::whereKey($milik->voucher_id)->lockForUpdate()->firstOrFail();
+            } else {
+                // Kunci baris voucher: semua pemakaian voucher yang sama jadi antre,
+                // jadi kuota terakhir dan batas per user tidak bisa diterobos bersamaan.
+                $voucher = Voucher::where('code', self::normalisasiKode($kode))->lockForUpdate()->first();
+
+                if (! $voucher) {
+                    throw new DomainException('Kode voucher tidak ditemukan.');
+                }
             }
 
             $user = User::findOrFail($row->user_id);
@@ -70,15 +89,19 @@ class VoucherService
                 (float) $row->subtotal,
                 (float) $row->delivery_fee,
                 $row->shopping_request_id !== null,
+                $milik !== null,
             );
 
             $usage = VoucherUsage::create([
                 'voucher_id' => $voucher->getKey(),
                 'user_id' => $user->getKey(),
                 'order_id' => $row->getKey(),
+                'user_voucher_id' => $milik?->getKey(),
                 'discount_amount' => $potongan,
                 'status' => VoucherUsage::STATUS_APPLIED,
             ]);
+
+            $milik?->update(['used_at' => now()]);
 
             $voucherDiscount = $voucher->applies_to === Voucher::APPLIES_SUBTOTAL ? $potongan : 0;
             $deliveryDiscount = $voucher->applies_to === Voucher::APPLIES_DELIVERY_FEE ? $potongan : 0;
@@ -110,11 +133,20 @@ class VoucherService
     public static function lepaskanDariOrder(Order $order): void
     {
         DB::transaction(function () use ($order) {
-            VoucherUsage::where('order_id', $order->getKey())
+            $usage = VoucherUsage::where('order_id', $order->getKey())
                 ->where('status', VoucherUsage::STATUS_APPLIED)
                 ->lockForUpdate()
-                ->first()
-                ?->update(['status' => VoucherUsage::STATUS_RELEASED]);
+                ->first();
+
+            if (! $usage) {
+                return;
+            }
+
+            $usage->update(['status' => VoucherUsage::STATUS_RELEASED]);
+
+            if ($usage->user_voucher_id !== null) {
+                UserVoucher::whereKey($usage->user_voucher_id)->update(['used_at' => null]);
+            }
         });
     }
 
@@ -125,6 +157,7 @@ class VoucherService
         float $subtotal,
         float $ongkir,
         bool $dariNgebelanjain,
+        bool $dariTukarPoin = false,
     ): float {
         $sekarang = now();
 
@@ -139,19 +172,29 @@ class VoucherService
 
         if ($subtotal < (float) $voucher->min_purchase) {
             throw new DomainException(
-                'Minimal belanja Rp'.number_format((float) $voucher->min_purchase, 0, ',', '.').' belum terpenuhi.',
+                'Minimal belanja Rp' . number_format((float) $voucher->min_purchase, 0, ',', '.') . ' belum terpenuhi.',
             );
         }
 
-        $dipakai = VoucherUsage::where('voucher_id', $voucher->getKey())
-            ->where('status', VoucherUsage::STATUS_APPLIED);
+        if (! $dariTukarPoin) {
+            $dipakai = VoucherUsage::where('voucher_id', $voucher->getKey())
+                ->where('status', VoucherUsage::STATUS_APPLIED);
 
-        if ($voucher->quota !== null && (clone $dipakai)->count() >= $voucher->quota) {
-            throw new DomainException('Kuota voucher sudah habis.');
-        }
+            if ($voucher->quota !== null && (clone $dipakai)->count() >= $voucher->quota) {
+                throw new DomainException('Kuota voucher sudah habis.');
+            }
 
-        if ((clone $dipakai)->where('user_id', $user->getKey())->count() >= $voucher->per_user_limit) {
-            throw new DomainException('Anda sudah mencapai batas pemakaian voucher ini.');
+            // Batas per customer hanya menghitung pemakaian di periode berjalan
+            // (periode baru dimulai tiap voucher dihidupkan lagi); kuota total tetap kumulatif.
+            $dipakaiUser = (clone $dipakai)->where('user_id', $user->getKey());
+
+            if ($voucher->period_started_at !== null) {
+                $dipakaiUser->where('created_at', '>=', $voucher->period_started_at);
+            }
+
+            if ($dipakaiUser->count() >= $voucher->per_user_limit) {
+                throw new DomainException('Anda sudah mencapai batas pemakaian voucher ini.');
+            }
         }
 
         $basis = $voucher->applies_to === Voucher::APPLIES_SUBTOTAL ? $subtotal : $ongkir;

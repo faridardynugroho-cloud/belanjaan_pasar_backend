@@ -31,6 +31,7 @@ class DeliveryOrderResource extends JsonResource
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'proof_photo_url' => $this->proof_photo ? $disk->url($this->proof_photo) : null,
+            'pickup_photo_url' => $this->pickup_photo ? $disk->url($this->pickup_photo) : null,
             'received_by' => $this->received_by,
             'received_note' => $this->received_note,
             'order' => $this->whenLoaded('order', fn () => [
