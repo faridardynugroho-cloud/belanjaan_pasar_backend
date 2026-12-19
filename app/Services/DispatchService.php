@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\DeliveryOrderStatus;
+use App\Events\IncomingBatchCreated;
 use App\Exceptions\DeliveryRuleException;
+use App\Support\MobileOrderFormatter;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DriverProfile;
@@ -167,12 +169,19 @@ class DispatchService
             ]);
         }
 
-        return DeliveryOrder::create([
+        $deliveryOrder = DeliveryOrder::create([
             'delivery_id' => $delivery->delivery_id,
             'order_id' => $order->order_id,
             'status' => DeliveryOrderStatus::Pending->value,
             'assigned_at' => now(),
         ]);
+
+        DB::afterCommit(function () use ($lockedDriver, $delivery): void {
+            $payload = MobileOrderFormatter::formatBatch($delivery->fresh(), app(FeeCalculator::class));
+            IncomingBatchCreated::dispatch($lockedDriver->user_id, $payload);
+        });
+
+        return $deliveryOrder;
     }
 
     private function generateUniqueDeliveryNumber(): string

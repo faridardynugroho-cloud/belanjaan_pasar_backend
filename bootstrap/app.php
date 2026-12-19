@@ -3,10 +3,12 @@
 use App\Exceptions\DeliveryRuleException;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureApprovedDriver;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -33,11 +35,46 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->render(function (DeliveryRuleException $e, Request $request) {
+            if ($request->is('api/v1/*')) {
+                return response()->json([
+                    'success' => false,
+                    'error' => [
+                        'code' => $e->errorCode,
+                        'message' => $e->getMessage(),
+                    ],
+                ], $e->httpStatus);
+            }
+
             if ($request->is('api/*') || $request->expectsJson()) {
                 return response()->json([
                     'error_code' => $e->errorCode,
                     'message' => $e->getMessage(),
                 ], $e->httpStatus);
+            }
+        });
+
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            if ($request->is('api/v1/*')) {
+                return response()->json([
+                    'success' => false,
+                    'error' => [
+                        'code' => 'VALIDATION_ERROR',
+                        'message' => $e->validator->errors()->first(),
+                        'fields' => $e->errors(),
+                    ],
+                ], 422);
+            }
+        });
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->is('api/v1/*')) {
+                return response()->json([
+                    'success' => false,
+                    'error' => [
+                        'code' => 'UNAUTHENTICATED',
+                        'message' => 'Sesi login tidak valid atau telah berakhir.',
+                    ],
+                ], 401);
             }
         });
     })->create();

@@ -32,17 +32,24 @@ class User extends Authenticatable implements FilamentUser
         'gender',
         'birth_date',
         'role',
+        'avatar_url',
+        'account_pin',
+        'transfer_pin',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'account_pin',
+        'transfer_pin',
     ];
 
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
+            'account_pin' => 'hashed',
+            'transfer_pin' => 'hashed',
             'birth_date' => 'date',
         ];
     }
