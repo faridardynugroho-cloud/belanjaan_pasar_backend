@@ -1,6 +1,6 @@
 # Dokumentasi API Driver — BelanjaanPasar
 
-> **Base URL**: `/api`
+> **Base URL**: `/api` (untuk aplikasi mobile **BelanjaanDriver** gunakan `/api/v1` — lihat [Bagian 12](#12-api-mobile-v1-apiv1--integrasi-belanjaandriver))
 > **Auth**: Laravel Sanctum — sertakan header `Authorization: Bearer {token}` pada setiap request yang memerlukan autentikasi.
 > **Content-Type**: `application/json` (kecuali endpoint upload foto yang menggunakan `multipart/form-data`)
 > **Format response error**: `{"error_code": "...", "message": "..."}`
@@ -1107,13 +1107,13 @@ Endpoint `/api/v1/*` disediakan khusus untuk integrasi aplikasi mobile **Belanja
 
 | Method | Endpoint | Auth | Request Body | Response `data` |
 |---|---|---|---|---|
-| `POST` | `/api/v1/auth/otp/request` | ❌ | `{ "email": "budi@example.com" }` | `{ sentTo, resendAfterSeconds, expiresInSeconds }` *(OTP 6 digit dikirim via email/Brevo)* |
+| `POST` | `/api/v1/auth/otp/request` | ❌ | `{ "email": "budi@example.com" }` | `{ sentTo, resendAfterSeconds, expiresInSeconds }` *(OTP 6 digit disimpan di Cache 10 menit & dikirim via email/Brevo)* |
 | `POST` | `/api/v1/auth/otp/verify` | ❌ | `{ "email": "budi@example.com", "code": "123456" }` | `{ accessToken, refreshToken, hasAccountPin, registrationStatus, sopAcknowledged }` |
 | `POST` | `/api/v1/auth/refresh` | ❌ | `{ "refreshToken": "..." }` | `{ accessToken, refreshToken }` |
 | `POST` | `/api/v1/auth/pin` | ✅ | `{ "pin": "123456", "transferPin": "1234" }` *(transferPin opsional)* | `{ pinSet: true }` |
 | `POST` | `/api/v1/auth/logout` | ✅ | — | `null` (memaksa driver offline & mencabut token) |
 
-> Error OTP: `OTP_COOLDOWN` (`429`), `INVALID_OTP` (`422`), `OTP_EXPIRED` (`422`). Error refresh token: `INVALID_REFRESH_TOKEN` (`401`).
+> Error OTP: `OTP_COOLDOWN` (`429`), `INVALID_OTP` (`422` — kode salah, kedaluwarsa, atau melebihi 5x percobaan). Error refresh token: `INVALID_REFRESH_TOKEN` (`401`).
 
 ---
 
@@ -1126,6 +1126,42 @@ Endpoint `/api/v1/*` disediakan khusus untuk integrasi aplikasi mobile **Belanja
 | `POST` | `/api/v1/driver/registration/revision` | ✅ | Submit perbaikan dokumen (`simPhotoUrl`, `simNumber`, `simExpiry`, `stnkPhotoUrl`, `plate`, `taxExpiry`, dll). Mengembalikan `{ revisionTicket, revisionSubmittedAt, reviewStatus }`. |
 | `GET` | `/api/v1/driver/sop` | ✅ | Mengembalikan 4 item SOP wajib (`id`, `title`, `points`, `tone`). |
 | `POST` | `/api/v1/driver/sop/acknowledge` | ✅ | Body `{ "agreed": true }`. Mengembalikan `{ sopAcknowledged: true, acknowledgedAt }`. |
+
+**Contoh Request Body `POST /api/v1/driver/registration`:**
+```json
+{
+  "personal": {
+    "fullName": "Budi Santoso",
+    "email": "budi@example.com",
+    "phone": "81234567890",
+    "bankAccount": "5410982312",
+    "gender": "male",
+    "birthDate": "08/12/1994",
+    "address": "Jl. Alfa Indah Raya No. 10, Kembangan",
+    "region": "Pasar Alfa Indah, Kembangan & Sekitarnya",
+    "agreedToTerms": true
+  },
+  "identity": {
+    "nik": "3173080812940001",
+    "ktpUrl": "https://api.belanjaanpasar.id/storage/driver-docs/ktp/...",
+    "selfieUrl": "https://api.belanjaanpasar.id/storage/driver-docs/selfie/..."
+  },
+  "sim": {
+    "simNumber": "123456789012",
+    "simExpiry": "31/12/2027",
+    "simPhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/sim/..."
+  },
+  "vehicle": {
+    "brand": "Honda",
+    "model": "Vario 160 CBS",
+    "plate": "B 4821 TZF",
+    "color": "Hitam",
+    "year": "2022",
+    "vehiclePhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/vehicle/...",
+    "stnkPhotoUrl": "https://api.belanjaanpasar.id/storage/driver-docs/stnk/..."
+  }
+}
+```
 
 ---
 

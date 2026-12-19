@@ -9,7 +9,6 @@ use App\Models\DriverDocumentCheck;
 use App\Models\DriverProfile;
 use App\Models\Market;
 use App\Models\Order;
-use App\Models\OtpCode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -29,13 +28,16 @@ it('menjalankan alur OTP email, PIN, master data, upload media, dan pendaftaran 
         ->assertOk()
         ->assertJsonPath('data.sentTo', 'budi@example.com');
 
-    Mail::assertSent(DriverOtpMail::class);
+    $sentCode = null;
+    Mail::assertSent(DriverOtpMail::class, function (DriverOtpMail $mail) use (&$sentCode) {
+        $sentCode = $mail->code;
 
-    $otp = OtpCode::query()->where('email', 'budi@example.com')->latest('id')->firstOrFail();
+        return $mail->hasTo('budi@example.com');
+    });
 
     $verifyRes = $this->postJson('/api/v1/auth/otp/verify', [
         'email' => 'budi@example.com',
-        'code' => $otp->code,
+        'code' => $sentCode,
     ])->assertOk();
 
     $token = $verifyRes->json('data.accessToken');

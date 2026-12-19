@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\Driver\RegistrationController;
 use App\Http\Controllers\Api\Driver\SopController;
 use App\Http\Controllers\Api\Driver\StatusController;
 use App\Http\Controllers\Api\Driver\WalletController;
+use App\Http\Controllers\Api\Location\LocationCheckController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 

@@ -8,20 +8,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Driver\LoginRequest;
 use App\Http\Requests\Api\Driver\RegisterRequest;
 use App\Http\Resources\DriverProfileResource;
-use App\Mail\DriverOtpMail;
 use App\Models\DriverDocument;
 use App\Models\DriverProfile;
 use App\Models\DriverVehicle;
-use App\Models\OtpCode;
 use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\DriverOtpService;
 use App\Services\DriverVerificationService;
 use App\Support\ApiV1;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -29,11 +27,11 @@ use Throwable;
 
 class AuthController extends Controller
 {
-    private const OTP_RESEND_SECONDS = 60;
-
-    private const OTP_EXPIRES_SECONDS = 300;
-
     private const REFRESH_TTL_DAYS = 30;
+
+    public function __construct(
+        private readonly DriverOtpService $driverOtp,
+    ) {}
     public function register(RegisterRequest $request): JsonResponse
     {
         $disk = Storage::disk('local');
@@ -191,39 +189,20 @@ class AuthController extends Controller
             'email.email' => 'Format email tidak valid.',
         ]);
 
-        $email = strtolower(trim($request->string('email')->toString()));
+        $email = Str::lower(trim($request->string('email')->toString()));
 
-        $recent = OtpCode::query()
-            ->where('email', $email)
-            ->whereNull('verified_at')
-            ->where('created_at', '>', now()->subSeconds(self::OTP_RESEND_SECONDS))
-            ->latest('id')
-            ->first();
-
-        if ($recent !== null) {
-            $retryAfter = (int) max(1, self::OTP_RESEND_SECONDS - $recent->created_at->diffInSeconds(now()));
-
+        if (! $this->driverOtp->send($email)) {
             return ApiV1::error(
                 'OTP_COOLDOWN',
-                "Tunggu {$retryAfter} detik sebelum mengirim ulang OTP.",
+                'Tunggu ' . DriverOtpService::RESEND_SECONDS . ' detik sebelum mengirim ulang OTP.',
                 429,
             );
         }
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        OtpCode::query()->create([
-            'email' => $email,
-            'code' => $code,
-            'expires_at' => now()->addSeconds(self::OTP_EXPIRES_SECONDS),
-        ]);
-
-        Mail::to($email)->send(new DriverOtpMail($code, (int) (self::OTP_EXPIRES_SECONDS / 60)));
-
         return ApiV1::ok([
             'sentTo' => $email,
-            'resendAfterSeconds' => self::OTP_RESEND_SECONDS,
-            'expiresInSeconds' => self::OTP_EXPIRES_SECONDS,
+            'resendAfterSeconds' => DriverOtpService::RESEND_SECONDS,
+            'expiresInSeconds' => DriverOtpService::TTL_MINUTES * 60,
         ]);
     }
 
@@ -231,27 +210,15 @@ class AuthController extends Controller
     {
         $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'code' => ['required', 'string', 'digits:6'],
+            'code' => ['required', 'string', 'digits:' . DriverOtpService::LENGTH],
         ]);
 
-        $email = strtolower(trim($request->string('email')->toString()));
+        $email = Str::lower(trim($request->string('email')->toString()));
         $code = $request->string('code')->toString();
 
-        $otp = OtpCode::query()
-            ->where('email', $email)
-            ->whereNull('verified_at')
-            ->latest('id')
-            ->first();
-
-        if ($otp === null || $otp->code !== $code) {
-            return ApiV1::error('INVALID_OTP', 'Kode OTP tidak valid.', 422);
+        if (! $this->driverOtp->verify($email, $code)) {
+            return ApiV1::error('INVALID_OTP', 'Kode OTP salah atau sudah kedaluwarsa.', 422);
         }
-
-        if ($otp->expires_at->isPast()) {
-            return ApiV1::error('OTP_EXPIRED', 'Kode OTP sudah kedaluwarsa.', 422);
-        }
-
-        $otp->update(['verified_at' => now()]);
 
         $user = User::query()->where('email', $email)->first();
 

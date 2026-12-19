@@ -8,15 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('otp_codes', function (Blueprint $table) {
-            $table->id();
-            $table->string('email')->index();
-            $table->string('code', 10);
-            $table->dateTime('expires_at');
-            $table->dateTime('verified_at')->nullable();
-            $table->timestamps();
-        });
-
         Schema::create('refresh_tokens', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users', 'user_id')->cascadeOnDelete();
@@ -84,6 +75,5 @@ return new class extends Migration
         Schema::dropIfExists('driver_wallet_transactions');
         Schema::dropIfExists('driver_wallets');
         Schema::dropIfExists('refresh_tokens');
-        Schema::dropIfExists('otp_codes');
     }
 };
