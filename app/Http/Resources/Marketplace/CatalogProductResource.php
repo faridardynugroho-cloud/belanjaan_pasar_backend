@@ -28,6 +28,7 @@ class CatalogProductResource extends JsonResource
             'name' => $product->name,
             'unit' => $product->unit,
             'weight_grams' => $product->weight_grams,
+            'live_weight_grams' => $product->live_weight_grams,
             'image_url' => $product->image ? $disk->url($product->image) : null,
             'category' => [
                 'category_id' => $product->category->category_id,

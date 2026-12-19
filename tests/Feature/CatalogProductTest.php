@@ -5,10 +5,16 @@ use App\Models\Market;
 use App\Models\MarketProduct;
 use App\Models\Product;
 use App\Models\ProductDiscount;
+use App\Http\Middleware\CegahRequestGanda;
+use App\Models\User;
 
 beforeEach(function () {
     // Tanpa token Mapbox, MarketLocator jatuh ke garis lurus. Tes tidak memanggil jaringan.
     config(['services.mapbox.token' => null]);
+
+    // Katalog sekarang khusus customer yang login; request berulang di satu tes tidak boleh kena pengaman ganda.
+    $this->withoutMiddleware(CegahRequestGanda::class);
+    $this->actingAs(User::factory()->create(), 'sanctum');
 });
 
 function catalogBuatPasar(float $lat, float $lng, array $override = []): Market
@@ -44,7 +50,7 @@ function catalogBuatProduk(Market $market, array $produk = [], array $pasarProdu
 
 function catalogQuery(array $extra = []): string
 {
-    return '/api/catalog/products?' . http_build_query(array_merge([
+    return '/api/customer/catalog/products?' . http_build_query(array_merge([
         'latitude' => -6.21,
         'longitude' => 106.81,
     ], $extra));
@@ -172,7 +178,7 @@ it('link paginasi membawa koordinat dan filter', function () {
 });
 
 it('memberi 422 kalau koordinat tidak dikirim', function () {
-    $this->getJson('/api/catalog/products')
+    $this->getJson('/api/customer/catalog/products')
         ->assertStatus(422)
         ->assertJsonValidationErrors(['latitude', 'longitude']);
 });
@@ -186,19 +192,19 @@ it('menampilkan detail produk dan 404 untuk produk yang tidak tersedia', functio
     $ada = catalogBuatProduk($pasar, ['name' => 'Telur', 'description' => 'Telur ayam negeri']);
     $mati = catalogBuatProduk($pasar, [], ['is_available' => false]);
 
-    $this->getJson("/api/catalog/products/{$ada->market_product_id}")
+    $this->getJson("/api/customer/catalog/products/{$ada->market_product_id}")
         ->assertOk()
         ->assertJsonPath('data.name', 'Telur')
         ->assertJsonPath('data.description', 'Telur ayam negeri');
 
-    $this->getJson("/api/catalog/products/{$mati->market_product_id}")->assertNotFound();
+    $this->getJson("/api/customer/catalog/products/{$mati->market_product_id}")->assertNotFound();
 });
 
 it('hanya menampilkan kategori aktif', function () {
     Category::create(['name' => 'Sayur', 'is_active' => true]);
     Category::create(['name' => 'Arsip', 'is_active' => false]);
 
-    $this->getJson('/api/catalog/categories')
+    $this->getJson('/api/customer/catalog/categories')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Sayur');
@@ -216,7 +222,7 @@ it('kategori per lokasi hanya yang punya produk tersedia di pasar terdekat', fun
     catalogBuatProduk($dekat, [], ['stock' => 0], $sayur); // stok habis
     catalogBuatProduk($jauh, [], [], $sayur);              // pasar lain
 
-    $this->getJson('/api/catalog/categories?' . http_build_query(['latitude' => -6.21, 'longitude' => 106.81]))
+    $this->getJson('/api/customer/catalog/categories?' . http_build_query(['latitude' => -6.21, 'longitude' => 106.81]))
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Bumbu')
@@ -225,5 +231,5 @@ it('kategori per lokasi hanya yang punya produk tersedia di pasar terdekat', fun
 });
 
 it('kategori per lokasi menolak koordinat yang tidak lengkap', function () {
-    $this->getJson('/api/catalog/categories?latitude=-6.21')->assertUnprocessable();
+    $this->getJson('/api/customer/catalog/categories?latitude=-6.21')->assertUnprocessable();
 });
