@@ -251,3 +251,45 @@ it('menjalankan alur shift, batch order, pickup proof, delivering, complete, inc
         ->assertOk()
         ->assertJsonPath('data.autoAccept', true);
 });
+
+it('mengizinkan pendaftaran driver v1 tanpa token dan menonaktifkan endpoint driver lama', function () {
+    $this->postJson('/api/driver/register', [])->assertNotFound();
+
+    $response = $this->postJson('/api/v1/driver/registration', [
+        'personal' => [
+            'fullName' => 'Andi Wijaya',
+            'email' => 'andi@example.com',
+            'phone' => '81234567891',
+            'bankAccount' => '5410982312',
+            'gender' => 'male',
+            'birthDate' => '08/12/1994',
+            'address' => 'Jl. Alfa Indah Raya No. 10',
+            'region' => 'Pasar Alfa Indah, Kembangan & Sekitarnya',
+            'agreedToTerms' => true,
+        ],
+        'identity' => [
+            'nik' => '3173080812940002',
+            'ktpUrl' => 'https://example.com/storage/ktp.jpg',
+            'selfieUrl' => 'https://example.com/storage/selfie.jpg',
+        ],
+        'sim' => [
+            'simNumber' => '123456789012',
+            'simExpiry' => '31/12/2030',
+            'simPhotoUrl' => 'https://example.com/storage/sim.jpg',
+        ],
+        'vehicle' => [
+            'brand' => 'Honda',
+            'model' => 'Vario 160 CBS',
+            'plate' => 'B 4822 TZF',
+            'color' => 'Hitam',
+            'year' => 2022,
+            'vehiclePhotoUrl' => 'https://example.com/storage/vehicle.jpg',
+            'stnkPhotoUrl' => 'https://example.com/storage/stnk.jpg',
+        ],
+    ])->assertCreated();
+
+    expect($response->json('success'))->toBeTrue();
+    expect($response->json('data.reviewStatus'))->toBe('pending');
+    expect(User::query()->where('email', 'andi@example.com')->exists())->toBeTrue();
+    expect(DriverProfile::query()->count())->toBe(1);
+});

@@ -92,30 +92,30 @@ Route::prefix('customer')->group(function () {
     });
 });
 
-// ============================ Driver routes ============================
-Route::prefix('driver')->group(function () {
-    Route::post('/register', [DriverAuthController::class, 'register']);
-    Route::post('/login', [DriverAuthController::class, 'login']);
-
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/me', [DriverAuthController::class, 'me']);
-        Route::post('/documents', [DocumentController::class, 'update']);
-        Route::post('/logout', [DriverAuthController::class, 'logout']);
-
-        Route::middleware(['driver.approved', 'cegah.ganda:3'])->group(function () {
-            Route::patch('/availability', [AvailabilityController::class, 'update']);
-            Route::put('/location', [LocationController::class, 'update'])->withoutMiddleware('cegah.ganda');
-
-            Route::get('/deliveries/current', [DeliveryController::class, 'current']);
-            Route::get('/deliveries/history', [DeliveryController::class, 'history']);
-            Route::post('/deliveries/{delivery}/start', [DeliveryController::class, 'start']);
-
-            Route::post('/delivery-orders/{deliveryOrder}/accept', [DeliveryOrderController::class, 'accept']);
-            Route::post('/delivery-orders/{deliveryOrder}/reject', [DeliveryOrderController::class, 'reject']);
-            Route::post('/delivery-orders/{deliveryOrder}/complete', [DeliveryOrderController::class, 'complete']);
-        });
-    });
-});
+// ============================ Driver routes (Legacy - Disabled) ============================
+// Route::prefix('driver')->group(function () {
+//     Route::post('/register', [DriverAuthController::class, 'register']);
+//     Route::post('/login', [DriverAuthController::class, 'login']);
+//
+//     Route::middleware('auth:sanctum')->group(function () {
+//         Route::get('/me', [DriverAuthController::class, 'me']);
+//         Route::post('/documents', [DocumentController::class, 'update']);
+//         Route::post('/logout', [DriverAuthController::class, 'logout']);
+//
+//         Route::middleware(['driver.approved', 'cegah.ganda:3'])->group(function () {
+//             Route::patch('/availability', [AvailabilityController::class, 'update']);
+//             Route::put('/location', [LocationController::class, 'update'])->withoutMiddleware('cegah.ganda');
+//
+//             Route::get('/deliveries/current', [DeliveryController::class, 'current']);
+//             Route::get('/deliveries/history', [DeliveryController::class, 'history']);
+//             Route::post('/deliveries/{delivery}/start', [DeliveryController::class, 'start']);
+//
+//             Route::post('/delivery-orders/{deliveryOrder}/accept', [DeliveryOrderController::class, 'accept']);
+//             Route::post('/delivery-orders/{deliveryOrder}/reject', [DeliveryOrderController::class, 'reject']);
+//             Route::post('/delivery-orders/{deliveryOrder}/complete', [DeliveryOrderController::class, 'complete']);
+//         });
+//     });
+// });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/drivers', [DriverVerificationController::class, 'index']);
@@ -145,9 +145,10 @@ Route::prefix('v1')->group(function () {
         });
     });
 
+    Route::post('/driver/registration', [RegistrationController::class, 'store']);
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::prefix('driver')->group(function () {
-            Route::post('/registration', [RegistrationController::class, 'store']);
             Route::get('/registration/status', [RegistrationController::class, 'status']);
             Route::post('/registration/revision', [RegistrationController::class, 'revision']);
 

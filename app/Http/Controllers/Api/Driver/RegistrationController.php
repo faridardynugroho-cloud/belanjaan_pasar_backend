@@ -21,11 +21,19 @@ class RegistrationController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user() ?? auth('sanctum')->user();
 
-        if ($user->driverProfile !== null) {
+        if ($user !== null && $user->driverProfile !== null) {
             return ApiV1::error('ALREADY_REGISTERED', 'Pendaftaran driver sudah pernah dikirim.', 409);
         }
+
+        $emailUniqueRule = $user !== null
+            ? Rule::unique('users', 'email')->ignore($user->user_id, 'user_id')
+            : Rule::unique('users', 'email');
+
+        $phoneUniqueRule = $user !== null
+            ? Rule::unique('users', 'phone')->ignore($user->user_id, 'user_id')
+            : Rule::unique('users', 'phone');
 
         $validated = $request->validate([
             'personal.fullName' => ['required', 'string', 'max:255'],
@@ -33,13 +41,13 @@ class RegistrationController extends Controller
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($user->user_id, 'user_id'),
+                $emailUniqueRule,
             ],
             'personal.phone' => [
                 'required',
                 'string',
                 'regex:/^(?:\+?62|0)?8\d{8,11}$/',
-                Rule::unique('users', 'phone')->ignore($user->user_id, 'user_id'),
+                $phoneUniqueRule,
             ],
             'personal.bankAccount' => ['required', 'string', 'max:30'],
             'personal.gender' => ['required', 'in:male,female'],
@@ -83,14 +91,20 @@ class RegistrationController extends Controller
         $plate = strtoupper(trim($validated['vehicle']['plate']));
 
         $profile = DB::transaction(function () use ($user, $validated, $normalizedPhone, $birthDate, $simExpiry, $plate) {
-            $user->update([
+            $userAttributes = [
                 'name' => $validated['personal']['fullName'],
                 'email' => $validated['personal']['email'],
                 'phone' => $normalizedPhone,
                 'gender' => $validated['personal']['gender'],
                 'birth_date' => $birthDate->format('Y-m-d'),
                 'role' => User::ROLE_DRIVER,
-            ]);
+            ];
+
+            if ($user !== null) {
+                $user->update($userAttributes);
+            } else {
+                $user = User::query()->create($userAttributes);
+            }
 
             $profile = DriverProfile::query()->create([
                 'user_id' => $user->user_id,
