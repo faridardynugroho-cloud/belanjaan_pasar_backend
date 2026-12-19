@@ -18,8 +18,6 @@ Project ini dikerjakan secara tim dan masih dalam tahap pengembangan.
 
 - **Application Architecture & Business Logic**: Merancang arsitektur, alur bisnis, serta logika dan aturan operasional (business rules) untuk aplikasi Marketplace dan Driver.
 
-- **UI/UX Design Tahap Awal**: Merancang antarmuka dan pengalaman pengguna (UI/UX) aplikasi secara kasar sebelum di implementasikan menggunakan Figma oleh desainer UI/UX Tim.
-
 - **Database Design**: Merancang struktur dan relasi database untuk mendukung kebutuhan sistem Marketplace dan Driver.
 
 - **Marketplace Development**: Mengembangkan fitur, logika bisnis, dan fungsionalitas utama aplikasi Marketplace.
