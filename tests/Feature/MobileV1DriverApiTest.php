@@ -293,3 +293,14 @@ it('mengizinkan pendaftaran driver v1 tanpa token dan menonaktifkan endpoint dri
     expect(User::query()->where('email', 'andi@example.com')->exists())->toBeTrue();
     expect(DriverProfile::query()->count())->toBe(1);
 });
+
+it('berhasil merender dan mengirim OTP driver v1 menggunakan template mail customer-otp', function () {
+    config()->set('mail.default', 'array');
+
+    $this->postJson('/api/v1/auth/otp/request', [
+        'email' => 'driver-otp@example.com',
+    ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.sentTo', 'driver-otp@example.com');
+});

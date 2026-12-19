@@ -20,14 +20,18 @@ class DriverOtpMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Kode OTP BelanjaanDriver',
+            subject: "{$this->code} adalah kode verifikasi BelanjaanDriver",
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            view: 'emails.driver-otp',
+            view: 'mail.customer-otp',
+            text: 'mail.customer-otp-text',
+            with: [
+                'minutes' => $this->expiresInMinutes,
+            ],
         );
     }
 }
