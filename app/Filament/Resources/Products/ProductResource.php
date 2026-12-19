@@ -58,7 +58,7 @@ class ProductResource extends Resource
 
                     Select::make('category_id')
                         ->label('Kategori')
-                        ->relationship('category', 'name', fn (Builder $query) => $query->active())
+                        ->relationship('category', 'name', fn(Builder $query) => $query->active())
                         ->searchable()
                         ->preload()
                         ->required()
@@ -80,13 +80,22 @@ class ProductResource extends Resource
                         ->helperText('Satuan jual, misal kg atau ikat.'),
 
                     TextInput::make('weight_grams')
-                        ->label('Berat per 1 satuan')
+                        ->label('Berat bersih per 1 satuan')
                         ->numeric()
                         ->integer()
                         ->minValue(1)
                         ->required()
                         ->suffix('gram')
                         ->helperText('Dipakai untuk batas 50 kg per pengiriman. Contoh: satuan kg isi 1000, satuan ikat isi perkiraan berat seikat.')
+                        ->columnSpanFull(),
+
+                    TextInput::make('live_weight_grams')
+                        ->label('Berat hidup per 1 satuan')
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->suffix('gram')
+                        ->helperText('Opsional. Isi hanya untuk produk yang berat hidupnya ditampilkan ke pelanggan (mis. ayam, ikan). Kosongkan bila tidak berlaku.')
                         ->columnSpanFull(),
 
                     Textarea::make('description')
@@ -110,7 +119,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('category'))
+            ->modifyQueryUsing(fn(Builder $query) => $query->with('category'))
             ->defaultSort('name')
             ->columns([
                 ImageColumn::make('image')
@@ -122,9 +131,12 @@ class ProductResource extends Resource
                 TextColumn::make('category.name')->label('Kategori')->searchable()->sortable(),
                 TextColumn::make('unit')->label('Satuan'),
                 TextColumn::make('weight_grams')
-                    ->label('Berat/satuan')
-                    ->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', '.').' g')
+                    ->label('Berat bersih/satuan')
+                    ->formatStateUsing(fn($state) => number_format((int) $state, 0, ',', '.') . ' g')
                     ->sortable(),
+                TextColumn::make('live_weight_grams')
+                    ->label('Berat hidup/satuan')
+                    ->formatStateUsing(fn($state) => $state ? number_format((int) $state, 0, ',', '.') . ' g' : '-'),
                 TextColumn::make('market_products_count')
                     ->label('Dijual di')
                     ->counts('marketProducts')
@@ -132,8 +144,8 @@ class ProductResource extends Resource
                     ->sortable(),
                 TextColumn::make('rating_avg')
                     ->label('Rating')
-                    ->formatStateUsing(fn ($state, Product $record) => $record->rating_count
-                        ? number_format((float) $state, 1).' ('.$record->rating_count.')'
+                    ->formatStateUsing(fn($state, Product $record) => $record->rating_count
+                        ? number_format((float) $state, 1) . ' (' . $record->rating_count . ')'
                         : '-')
                     ->sortable(),
             ])
@@ -145,7 +157,7 @@ class ProductResource extends Resource
                 Filter::make('tanpa_market')
                     ->label('Belum dijual di market')
                     ->toggle()
-                    ->query(fn (Builder $query) => $query->doesntHave('marketProducts')),
+                    ->query(fn(Builder $query) => $query->doesntHave('marketProducts')),
             ])
             ->recordActions([
                 EditAction::make(),

@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Customer\VoucherController;
 use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressController;
+use App\Http\Controllers\Api\Catalog\ProductReviewController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
@@ -52,6 +53,7 @@ Route::prefix('customer')->group(function () {
             Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
             Route::get('/products', [ProductController::class, 'index'])->name('products.index');
             Route::get('/products/{marketProduct}', [ProductController::class, 'show'])->name('products.show');
+            Route::get('/products/{marketProduct}/reviews', [ProductReviewController::class, 'index'])->name('products.reviews.index'); // <- baris baru
         });
 
         // ======================== Addresses =========================

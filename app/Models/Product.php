@@ -17,6 +17,7 @@ class Product extends Model
         'description',
         'unit',
         'weight_grams',
+        'live_weight_grams',
         'image',
         'rating_avg',
         'rating_count',
@@ -26,6 +27,7 @@ class Product extends Model
     {
         return [
             'weight_grams' => 'integer',
+            'live_weight_grams' => 'integer',
             'rating_avg' => 'decimal:2',
             'rating_count' => 'integer',
         ];
