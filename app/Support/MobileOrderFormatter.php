@@ -17,7 +17,7 @@ class MobileOrderFormatter
     public static function formatBatch(Delivery $delivery, FeeCalculator $feeCalculator): array
     {
         $delivery->loadMissing([
-            'deliveryOrders' => fn ($q) => $q->where('status', '!=', DeliveryOrderStatus::Rejected->value)->orderBy('delivery_order_id'),
+            'deliveryOrders' => fn($q) => $q->where('status', '!=', DeliveryOrderStatus::Rejected->value)->orderBy('delivery_order_id'),
             'deliveryOrders.order.market',
             'deliveryOrders.order.items.marketProduct.product',
         ]);
@@ -78,7 +78,7 @@ class MobileOrderFormatter
 
         $items = $order->items->map(function ($item) {
             $name = $item->product_name ?? $item->marketProduct?->product?->name ?? 'Produk';
-            $qty = (int) ($item->quantity ?? 1);
+            $qty = (float) ($item->quantity ?? 1);
 
             return [
                 'name' => "{$qty}x {$name}",

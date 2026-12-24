@@ -39,7 +39,7 @@ function checkoutProduk(int $beratGram = 1000, float $stok = 100, bool $tersedia
     ]);
 }
 
-function checkoutItem(MarketProduct $mp, int $jumlah): array
+function checkoutItem(MarketProduct $mp, float $jumlah): array
 {
     return ['market_product_id' => $mp->market_product_id, 'quantity' => $jumlah];
 }
@@ -142,6 +142,25 @@ it('boleh mengecek berulang tanpa dianggap request ganda', function () {
     checkoutCek($items)->assertOk();
 });
 
+it('menghitung berat untuk jumlah desimal', function () {
+    checkoutLogin();
+    $beras = checkoutProduk(1000);
+
+    checkoutCek([checkoutItem($beras, 1.5)])
+        ->assertOk()
+        ->assertJsonPath('data.total_weight_grams', 1500);
+});
+
+it('membandingkan jumlah desimal dengan stok', function () {
+    checkoutLogin();
+    $cabai = checkoutProduk(stok: 2.5);
+
+    checkoutCek([checkoutItem($cabai, 2.5)])->assertOk();
+    checkoutCek([checkoutItem($cabai, 2.51)])
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'STOCK_NOT_ENOUGH');
+});
+
 it('memvalidasi isi request', function (array $items, string $kolom) {
     checkoutLogin();
 
@@ -150,5 +169,6 @@ it('memvalidasi isi request', function (array $items, string $kolom) {
     'keranjang kosong' => [[], 'items'],
     'produk tidak ada' => [[['market_product_id' => 999999, 'quantity' => 1]], 'items.0.market_product_id'],
     'jumlah nol' => [[['market_product_id' => 1, 'quantity' => 0]], 'items.0.quantity'],
-    'jumlah pecahan' => [[['market_product_id' => 1, 'quantity' => 1.5]], 'items.0.quantity'],
+    'di bawah minimal' => [[['market_product_id' => 1, 'quantity' => 0.05]], 'items.0.quantity'],
+    'lebih dari 2 angka desimal' => [[['market_product_id' => 1, 'quantity' => 1.555]], 'items.0.quantity'],
 ]);
