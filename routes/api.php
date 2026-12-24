@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Driver\AuthController as DriverAuthController;
 use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressController;
 use App\Http\Controllers\Api\Catalog\ProductReviewController;
+use App\Http\Controllers\Api\Customer\CheckoutCapacityController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
@@ -91,6 +92,11 @@ Route::prefix('customer')->group(function () {
         Route::get('/vouchers', [VoucherController::class, 'index']);
         Route::get('/vouchers/mine', [VoucherController::class, 'mine']);
         Route::post('/vouchers/{voucher}/redeem', [VoucherController::class, 'redeem'])->whereNumber('voucher');
+
+        // ======================== Checkout =========================
+        Route::get('/checkout/capacity', [CheckoutCapacityController::class, 'show']);
+        Route::post('/checkout/capacity', [CheckoutCapacityController::class, 'check'])
+            ->withoutMiddleware('cegah.ganda');
     });
 });
 
