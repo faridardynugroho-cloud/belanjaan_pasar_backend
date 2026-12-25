@@ -25,7 +25,8 @@ class ProductController extends Controller
 
         $products = MarketProduct::query()
             ->where('market_id', $market->market_id)
-            ->available()
+            ->where('is_available', true)
+            ->orderByRaw('stock <= 0')
             ->whereHas('product', function ($q) use ($data) {
                 $q->whereHas('category', fn($c) => $c->active())
                     ->when($data['category_id'] ?? null, fn($q, $id) => $q->where('category_id', $id))

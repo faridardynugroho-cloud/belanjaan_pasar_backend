@@ -112,7 +112,7 @@ it('tidak memakai diskon yang sudah kedaluwarsa atau nonaktif', function () {
         ->and($json['discount_percent'])->toBeNull();
 });
 
-it('menyembunyikan produk stok habis, tidak tersedia, kategori nonaktif', function () {
+it('menampilkan stok habis di bawah, menyembunyikan tidak tersedia dan kategori nonaktif', function () {
     $pasar = catalogBuatPasar(-6.20, 106.80);
     $nonaktif = Category::create(['name' => 'Nonaktif', 'is_active' => false]);
 
@@ -123,8 +123,9 @@ it('menyembunyikan produk stok habis, tidak tersedia, kategori nonaktif', functi
 
     $this->getJson(catalogQuery())
         ->assertOk()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.name', 'Tampil');
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.name', 'Tampil')
+        ->assertJsonPath('data.1.name', 'Stok Habis');
 });
 
 it('mengabaikan pasar nonaktif', function () {
