@@ -79,6 +79,7 @@ Route::prefix('customer')->group(function () {
         // ======================== Favorites =========================
         // Idempotent, jadi dikeluarkan dari cegah.ganda (supaya toggle cepat tidak kena 409)
         Route::get('/favorites', [FavoriteController::class, 'index']);
+        Route::get('/favorites/products', [FavoriteController::class, 'products']);
         Route::put('/favorites/{product}', [FavoriteController::class, 'store'])
             ->whereNumber('product')->withoutMiddleware('cegah.ganda');
         Route::delete('/favorites/{product}', [FavoriteController::class, 'destroy'])

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Favorite;
 use App\Models\Product;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +19,46 @@ class FavoriteController extends Controller
             'data' => $request->user()->favorites()
                 ->orderByDesc('favorite_id')
                 ->pluck('product_id'),
+        ]);
+    }
+
+    /** Produk favorit dengan harga dan stok di satu pasar. Favoritnya sendiri tidak terikat pasar. */
+    public function products(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'market_id' => ['required', 'integer', 'exists:markets,market_id'],
+        ]);
+
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+
+        $products = $request->user()->favoriteProducts()
+            ->with([
+                'category',
+                'marketProducts' => fn($q) => $q->where('market_id', $data['market_id'])->with('activeDiscount'),
+            ])
+            ->orderByDesc('favorites.favorite_id')
+            ->get();
+
+        return response()->json([
+            'data' => $products->map(function (Product $product) use ($disk) {
+                $mp = $product->marketProducts->first();
+                $dijual = $mp && $mp->is_available && $product->category->is_active;
+                $harga = $dijual ? $mp->infoHarga() : null;
+
+                return [
+                    'product_id' => $product->product_id,
+                    'market_product_id' => $dijual ? $mp->market_product_id : null,
+                    'name' => $product->name,
+                    'unit' => $product->unit,
+                    'image_url' => $product->image ? $disk->url($product->image) : null,
+                    'category_id' => $product->category_id,
+                    'is_available' => (bool) $dijual,
+                    'stock' => $dijual ? (float) $mp->stock : 0,
+                    'final_price' => $harga ? (float) $harga['harga_akhir'] : null,
+                    'original_price' => $harga && $harga['harga_coret'] !== null ? (float) $harga['harga_coret'] : null,
+                ];
+            }),
         ]);
     }
 
