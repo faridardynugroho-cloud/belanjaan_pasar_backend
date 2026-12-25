@@ -113,11 +113,6 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Cart::class, 'user_id', 'user_id');
     }
 
-    public function cart(): HasOne
-    {
-        return $this->hasOne(Cart::class, 'user_id', 'user_id');
-    }
-
     public function shoppingRequests(): HasMany
     {
         return $this->hasMany(ShoppingRequest::class, 'user_id', 'user_id');

@@ -18,9 +18,9 @@ function checkoutLogin(): void
     test()->actingAs(User::factory()->create(), 'sanctum');
 }
 
-function checkoutProduk(int $beratGram = 1000, float $stok = 100, bool $tersedia = true): MarketProduct
+function checkoutProduk(int $beratGram = 1000, float $stok = 100, bool $tersedia = true, ?Market $market = null): MarketProduct
 {
-    $market = Market::factory()->create();
+    $market ??= Market::first() ?? Market::factory()->create();
     $category = Category::create(['name' => 'Kategori ' . fake()->unique()->word(), 'is_active' => true]);
 
     $product = Product::create([
@@ -159,6 +159,16 @@ it('membandingkan jumlah desimal dengan stok', function () {
     checkoutCek([checkoutItem($cabai, 2.51)])
         ->assertUnprocessable()
         ->assertJsonPath('error_code', 'STOCK_NOT_ENOUGH');
+});
+
+it('menolak produk dari pasar yang berbeda', function () {
+    checkoutLogin();
+    $ayam = checkoutProduk();
+    $telur = checkoutProduk(market: Market::factory()->create());
+
+    checkoutCek([checkoutItem($ayam, 1), checkoutItem($telur, 1)])
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'MIXED_MARKET');
 });
 
 it('memvalidasi isi request', function (array $items, string $kolom) {

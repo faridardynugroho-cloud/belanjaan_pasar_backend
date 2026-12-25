@@ -30,10 +30,17 @@ class CheckoutCapacityController extends Controller
             ->get()
             ->keyBy('market_product_id');
 
+        if ($produk->pluck('market_id')->unique()->count() > 1) {
+            return response()->json([
+                'error_code' => 'MIXED_MARKET',
+                'message' => 'Produk dari pasar berbeda tidak bisa dibeli sekaligus.',
+            ], 422);
+        }
+
         // Jumlahkan dulu kalau produk yang sama dikirim lebih dari sekali
         $jumlahPerProduk = collect($data['items'])
             ->groupBy('market_product_id')
-            ->map(fn ($baris) => round((float) $baris->sum('quantity'), 2));
+            ->map(fn($baris) => round((float) $baris->sum('quantity'), 2));
 
         foreach ($jumlahPerProduk as $id => $jumlah) {
             $item = $produk[$id];
@@ -48,7 +55,7 @@ class CheckoutCapacityController extends Controller
         }
 
         $total = (int) round(collect($data['items'])->sum(
-            fn (array $item) => $produk[$item['market_product_id']]->product->weight_grams * (float) $item['quantity']
+            fn(array $item) => $produk[$item['market_product_id']]->product->weight_grams * (float) $item['quantity']
         ));
 
         if ($total > $this->maksimal()) {
