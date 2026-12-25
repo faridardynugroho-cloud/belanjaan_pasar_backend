@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressController;
 use App\Http\Controllers\Api\Catalog\ProductReviewController;
 use App\Http\Controllers\Api\Customer\CheckoutCapacityController;
+use App\Http\Controllers\Api\Customer\CartController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
@@ -97,6 +98,14 @@ Route::prefix('customer')->group(function () {
         Route::get('/checkout/capacity', [CheckoutCapacityController::class, 'show']);
         Route::post('/checkout/capacity', [CheckoutCapacityController::class, 'check'])
             ->withoutMiddleware('cegah.ganda');
+
+        // ======================== Cart =========================
+        Route::get('/cart', [CartController::class, 'index']);
+        Route::post('/cart/items', [CartController::class, 'store']);
+        Route::patch('/cart/items/{item}', [CartController::class, 'update'])
+            ->whereNumber('item')->withoutMiddleware('cegah.ganda');
+        Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])
+            ->whereNumber('item')->withoutMiddleware('cegah.ganda');
     });
 });
 
