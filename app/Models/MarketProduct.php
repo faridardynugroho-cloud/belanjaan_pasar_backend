@@ -47,6 +47,16 @@ class MarketProduct extends Model
     {
         return $this->hasMany(OrderItem::class, 'market_product_id', 'market_product_id');
     }
+    
+    public function jumlahTerjual(): float
+    {
+        return (float) $this->orderItems()
+            ->whereHas('order', fn ($q) => $q->whereNotIn('status', [
+                Order::STATUS_PENDING_PAYMENT,
+                Order::STATUS_CANCELLED,
+            ]))
+            ->sum('quantity');
+    }
 
     public function discounts(): HasMany
     {
