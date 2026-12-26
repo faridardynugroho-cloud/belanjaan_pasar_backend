@@ -38,6 +38,40 @@ class VoucherService
         ];
     }
 
+        /**
+     * Voucher milik customer dengan potongan terbesar: paling banyak satu untuk belanja
+     * dan satu untuk ongkir. Tidak menyimpan apa pun.
+     */
+    public static function rekomendasi(User $user, float $subtotal, float $ongkir): array
+    {
+        $terbaik = [Voucher::APPLIES_SUBTOTAL => null, Voucher::APPLIES_DELIVERY_FEE => null];
+
+        // Yang paling cepat kedaluwarsa dicek dulu, jadi menang kalau potongannya sama
+        $milik = $user->userVouchers()->aktif()->with('voucher')->orderBy('expires_at')->get();
+
+        foreach ($milik as $klaim) {
+            $voucher = $klaim->voucher;
+
+            try {
+                $potongan = self::validasi($voucher, $user, $subtotal, $ongkir, false, true);
+            } catch (DomainException) {
+                continue; // belum memenuhi syarat
+            }
+
+            $jenis = $voucher->applies_to;
+
+            if ($terbaik[$jenis] === null || $potongan > $terbaik[$jenis]['discount']) {
+                $terbaik[$jenis] = [
+                    'user_voucher_id' => $klaim->getKey(),
+                    'name' => $voucher->name,
+                    'discount' => $potongan,
+                ];
+            }
+        }
+
+        return $terbaik;
+    }
+
     public static function pasangKeOrder(Order $order, ?string $kode = null, ?int $userVoucherId = null): VoucherUsage
     {
         if ($kode === null && $userVoucherId === null) {
