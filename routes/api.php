@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Customer\AddressController as CustomerAddressContro
 use App\Http\Controllers\Api\Catalog\ProductReviewController;
 use App\Http\Controllers\Api\Customer\CheckoutCapacityController;
 use App\Http\Controllers\Api\Customer\CartController;
+use App\Http\Controllers\Api\Customer\CheckoutVoucherController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController;
 use App\Http\Controllers\Api\Driver\DeliveryOrderController;
@@ -96,6 +97,8 @@ Route::prefix('customer')->group(function () {
         Route::post('/vouchers/{voucher}/redeem', [VoucherController::class, 'redeem'])->whereNumber('voucher');
 
         // ======================== Checkout =========================
+        Route::post('/checkout/voucher', CheckoutVoucherController::class)
+            ->withoutMiddleware('cegah.ganda');
         Route::get('/checkout/capacity', [CheckoutCapacityController::class, 'show']);
         Route::post('/checkout/capacity', [CheckoutCapacityController::class, 'check'])
             ->withoutMiddleware('cegah.ganda');
