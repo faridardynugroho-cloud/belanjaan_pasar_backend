@@ -98,3 +98,15 @@ it('tidak memakai voucher terpakai, kedaluwarsa, atau milik orang lain', functio
 
     voucherCek()->assertOk()->assertJsonPath('data.subtotal', null);
 });
+
+it('mengirim semua voucher aktif beserta alasan kalau belum memenuhi syarat', function () {
+    $user = User::factory()->create();
+    test()->actingAs($user, 'sanctum');
+    voucherMilik($user, ['value' => 3000]);
+    voucherMilik($user, ['min_purchase' => 500000]);
+
+    $opsi = voucherCek()->assertOk()->assertJsonCount(2, 'data.options')->json('data.options');
+
+    expect(collect($opsi)->where('discount', '>', 0))->toHaveCount(1);
+    expect(collect($opsi)->whereNotNull('reason'))->toHaveCount(1);
+});
