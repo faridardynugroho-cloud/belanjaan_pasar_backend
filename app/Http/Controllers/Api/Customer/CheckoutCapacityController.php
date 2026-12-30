@@ -12,7 +12,12 @@ class CheckoutCapacityController extends Controller
     public function show(): JsonResponse
     {
         return response()->json([
-            'data' => ['max_weight_grams' => $this->maksimal()],
+            'data' => [
+                'max_weight_grams' => $this->maksimal(),
+                'normal_weight_grams' => (int) config('delivery.normal_weight_grams'),
+                'weight_block_grams' => (int) config('delivery.weight_block_grams'),
+                'weight_block_fee' => (int) config('delivery.weight_block_fee'),
+            ],
         ]);
     }
 
