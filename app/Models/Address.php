@@ -10,8 +10,8 @@ class Address extends Model
 {
     protected $primaryKey = 'address_id';
 
-    /** Kolom pembentuk full_address (patokan tidak ikut: itu catatan untuk kurir). */
-    public const ADDRESS_PARTS = ['street_address', 'kelurahan', 'kecamatan', 'city', 'postal_code'];
+    /** Kolom pembentuk full_address. Patokan (landmark) ditulis paling akhir dalam kurung. */
+    public const ADDRESS_PARTS = ['street_address', 'kelurahan', 'kecamatan', 'city', 'postal_code', 'landmark'];
 
     protected $fillable = [
         'user_id',
@@ -47,6 +47,7 @@ class Address extends Model
                 $address->kecamatan,
                 $address->city,
                 $address->postal_code,
+                $address->landmark,
             );
 
             // Alamat lama (hanya full_address, kolom pecahan kosong) dibiarkan apa adanya.
@@ -56,22 +57,33 @@ class Address extends Model
         });
     }
 
-    /** "Jl. Melati No. 14 RT 04/RW 02, Petukangan Utara, Pesanggrahan, Jakarta Selatan 12260" */
+    /** "Jl. Melati No. 14 RT 04/RW 02, Petukangan Utara, Pesanggrahan, Jakarta Selatan 12260 (Pagar hijau)" */
     public static function buildFullAddress(
         ?string $street,
         ?string $kelurahan,
         ?string $kecamatan,
         ?string $city,
         ?string $postalCode,
+        ?string $landmark = null,
     ): string {
         $kotaKodePos = trim(trim((string) $city) . ' ' . trim((string) $postalCode));
 
-        return implode(', ', array_filter([
+        $alamat = implode(', ', array_filter([
             trim((string) $street),
             trim((string) $kelurahan),
             trim((string) $kecamatan),
             $kotaKodePos,
         ], fn(string $bagian) => $bagian !== ''));
+
+        // Enter di kolom patokan diratakan jadi satu spasi.
+        $patokan = trim((string) preg_replace('/\s+/u', ' ', (string) $landmark));
+
+        // Patokan saja tidak membentuk alamat (alamat lama tanpa kolom pecahan tidak boleh tertimpa).
+        if ($alamat === '' || $patokan === '') {
+            return $alamat;
+        }
+
+        return "{$alamat} ({$patokan})";
     }
 
     protected function casts(): array
