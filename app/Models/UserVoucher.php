@@ -58,7 +58,7 @@ class UserVoucher extends Model
             return self::STATUS_TERPAKAI;
         }
 
-        return $this->expires_at->isPast() ? self::STATUS_KEDALUWARSA : self::STATUS_AKTIF;
+        return ! $this->expires_at || $this->expires_at->isPast() ? self::STATUS_KEDALUWARSA : self::STATUS_AKTIF;
     }
 
     public function scopeAktif(Builder $query): Builder
