@@ -7,6 +7,7 @@ use App\Http\Requests\Api\Catalog\ProductIndexRequest;
 use App\Http\Resources\Marketplace\CatalogProductResource;
 use App\Services\CatalogMarketResolver;
 use App\Models\MarketProduct;
+use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 
 class ProductController extends Controller
@@ -33,6 +34,12 @@ class ProductController extends Controller
                     ->when($data['search'] ?? null, fn($q, $s) => $q->where('name', 'like', '%' . $s . '%'));
             })
             ->with(['product.category', 'market', 'activeDiscount'])
+            ->withSum(['orderItems as sold_count' => function ($q) {
+                $q->whereHas('order', fn($o) => $o->whereNotIn('status', [
+                    Order::STATUS_PENDING_PAYMENT,
+                    Order::STATUS_CANCELLED,
+                ]));
+            }], 'quantity')
             ->orderBy('market_product_id')
             ->paginate((int) ($data['per_page'] ?? 15))
             ->withQueryString();

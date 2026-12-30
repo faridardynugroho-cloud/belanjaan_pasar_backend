@@ -45,7 +45,12 @@ class CatalogProductResource extends JsonResource
             'rating_avg' => (float) $product->rating_avg,
             'rating_count' => $product->rating_count,
             'stock' => (float) $this->stock,
-            'sold_count' => $this->when($request->routeIs('catalog.products.show'), fn() => $this->jumlahTerjual()),
+            'sold_count' => $this->when(
+                $request->routeIs('catalog.products.index', 'catalog.products.show'),
+                fn() => $request->routeIs('catalog.products.index')
+                    ? (float) $this->sold_count
+                    : $this->jumlahTerjual(),
+            ),
             $this->mergeWhen($request->routeIs('catalog.products.show'), [
                 'description' => $product->description,
                 'discount_ends_at' => $this->activeDiscount?->ends_at?->toIso8601String(),
