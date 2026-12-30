@@ -57,7 +57,7 @@ it('membuat alamat pertama sebagai utama, menyusun full_address, dan mengisi pas
     $this->actingAs($customer, 'sanctum')
         ->postJson('/api/customer/addresses', alamatPayload())
         ->assertCreated()
-        ->assertJsonPath('data.full_address', 'Jl. Melati No. 14 RT 04/RW 02, Petukangan Utara, Pesanggrahan, Jakarta Selatan 12260')
+        ->assertJsonPath('data.full_address', 'Jl. Melati No. 14 RT 04/RW 02, Petukangan Utara, Pesanggrahan, Jakarta Selatan 12260 (Pagar hijau dekat masjid)')
         ->assertJsonPath('data.street_address', 'Jl. Melati No. 14 RT 04/RW 02')
         ->assertJsonPath('data.kelurahan', 'Petukangan Utara')
         ->assertJsonPath('data.kecamatan', 'Pesanggrahan')
@@ -158,7 +158,7 @@ it('mengubah alamat: full_address disusun ulang dan pasar tetap bila titik tidak
 
     $this->putJson("/api/customer/addresses/{$id}", alamatPayload(['street_address' => 'Jl. Mawar No. 3', 'kelurahan' => 'Bintaro']))
         ->assertOk()
-        ->assertJsonPath('data.full_address', 'Jl. Mawar No. 3, Bintaro, Pesanggrahan, Jakarta Selatan 12260')
+        ->assertJsonPath('data.full_address', 'Jl. Mawar No. 3, Bintaro, Pesanggrahan, Jakarta Selatan 12260 (Pagar hijau dekat masjid)')
         ->assertJsonPath('data.market_id', $pasar->market_id);
 });
 
@@ -205,6 +205,12 @@ it('menyusun full_address tanpa bagian yang kosong', function () {
     expect(Address::buildFullAddress('Jl. Melati 14', null, 'Pesanggrahan', null, null))
         ->toBe('Jl. Melati 14, Pesanggrahan')
         ->and(Address::buildFullAddress(null, null, null, null, null))->toBe('');
+});
+
+it('menaruh patokan di akhir full_address dalam kurung', function () {
+    expect(Address::buildFullAddress('Jl. Melati 14', null, 'Pesanggrahan', null, null, "Pagar hitam\ndekat meteran"))
+        ->toBe('Jl. Melati 14, Pesanggrahan (Pagar hitam dekat meteran)')
+        ->and(Address::buildFullAddress(null, null, null, null, null, 'Pagar hitam'))->toBe('');
 });
 
 it('menolak alamat tanpa nomor HP penerima', function () {
